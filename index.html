@@ -8,15 +8,10 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            background-color: #030105;
+            background-color: #020104;
             overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
             height: 100vh;
             width: 100vw;
-            font-family: 'Courier New', monospace;
             user-select: none;
         }
         canvas {
@@ -26,23 +21,25 @@
         }
         .hint {
             position: absolute;
-            bottom: 30px;
-            color: rgba(255, 105, 180, 0.8);
-            font-size: 14px;
-            letter-spacing: 1px;
+            bottom: 24px;
+            width: 100%;
+            text-align: center;
+            color: rgba(255, 130, 190, 0.75);
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
             text-shadow: 0 0 10px #ff1493;
             pointer-events: none;
             animation: pulse 2s infinite;
         }
         @keyframes pulse {
-            0%, 100% { opacity: 0.4; }
+            0%, 100% { opacity: 0.35; }
             50% { opacity: 1; }
         }
     </style>
 </head>
 <body>
     <canvas id="canvas"></canvas>
-    <div class="hint">💖 Тапни по екрану 🌸</div>
+    <div class="hint">💖 Тапни, щоб перезапустити 🌸</div>
 
     <script>
         const tg = window.Telegram.WebApp;
@@ -59,118 +56,215 @@
             height = window.innerHeight;
             canvas.width = width * dpr;
             canvas.height = height * dpr;
-            ctx.scale(dpr, dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
         window.addEventListener('resize', resize);
         resize();
 
-        const textPhrase = "для*тебе*";
-        const emojis = ["💖", "🌸", "💕", "🌷", "✨", "🌹"];
+        // Прогрес анімації (0 -> похилена, 1 -> піднялась і розквітла)
+        let progress = 0;
         let time = 0;
-        let bloomProgress = 0;
-        const particles = [];
 
-        // Летаючі символи та сердечка
-        for (let i = 0; i < 40; i++) {
-            const isEmoji = Math.random() < 0.35;
-            particles.push({
-                x: (Math.random() - 0.5) * 400,
-                y: (Math.random() - 0.5) * 400,
-                vx: (Math.random() - 0.5) * 0.4,
-                vy: -Math.random() * 0.6 - 0.2,
-                char: isEmoji 
-                    ? emojis[Math.floor(Math.random() * emojis.length)] 
-                    : textPhrase[Math.floor(Math.random() * textPhrase.length)],
-                isEmoji: isEmoji,
-                phase: Math.random() * Math.PI * 2
+        // Точки землі
+        const groundDots = [];
+        for (let i = 0; i < 420; i++) {
+            groundDots.push({
+                x: Math.random(), // 0..1 по ширині
+                yOffset: (Math.random() - 0.5) * 42,
+                size: Math.random() * 2 + 0.6,
+                alpha: Math.random() * 0.6 + 0.2,
+                color: Math.random() > 0.25 ? '#b894a8' : '#ff69b4'
             });
         }
 
+        // Рожеві партікли, що летять із землі вверх
+        const risingParticles = [];
+        for (let i = 0; i < 95; i++) {
+            risingParticles.push(createParticle(true));
+        }
+
+        function createParticle(randomY = false) {
+            return {
+                x: Math.random(),
+                y: randomY ? Math.random() : 0.85 + Math.random() * 0.1,
+                speedY: 0.0012 + Math.random() * 0.0028,
+                drift: (Math.random() - 0.5) * 0.0015,
+                size: Math.random() * 2.5 + 0.8,
+                alpha: Math.random() * 0.7 + 0.3,
+                phase: Math.random() * Math.PI * 2
+            };
+        }
+
+        // Точки бутону (рожевий дзвіночок/тюльпан із частинок)
+        const petalDots = [];
+        for (let i = 0; i < 550; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const t = Math.random(); // 0 -> основа, 1 -> край пелюсток
+            petalDots.push({
+                angle,
+                t,
+                jitterX: (Math.random() - 0.5) * 8,
+                jitterY: (Math.random() - 0.5) * 8,
+                size: Math.random() * 2 + 0.8,
+                shade: Math.random()
+            });
+        }
+
+        // Точки стебла і листочків
+        function drawDottedLeaf(x, y, angle, len, wid, alpha) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            for (let i = 0; i < 65; i++) {
+                const u = Math.random();
+                const v = (Math.random() - 0.5) * 2;
+                const px = u * len;
+                const py = v * Math.sin(u * Math.PI) * wid;
+                ctx.fillStyle = `rgba(210, 175, 195, ${alpha * (0.4 + Math.random() * 0.6)})`;
+                ctx.beginPath();
+                ctx.arc(px, py, 1.1, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function easeInOutCubic(x) {
+            return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        }
+
         function draw() {
-            ctx.fillStyle = "rgba(3, 1, 5, 0.35)";
+            ctx.fillStyle = 'rgba(2, 1, 4, 0.32)';
             ctx.fillRect(0, 0, width, height);
 
-            const cx = width / 2;
-            const cy = height / 2;
-            const scale = Math.min(width, height) / 380;
+            const scale = Math.min(width, height) / 460;
+            const groundY = height * 0.78;
+            const baseX = width * 0.5;
 
-            if (bloomProgress < 1) {
-                bloomProgress += 0.008;
+            // Плавний підйом квітки
+            if (progress < 1) {
+                progress += 0.0045;
             }
-            const ease = 1 - Math.pow(1 - bloomProgress, 3);
-            const breathe = 1 + Math.sin(time * 2) * 0.03;
+            const p = easeInOutCubic(Math.min(1, progress));
 
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
+            // 1. Земля з частинок
+            for (const d of groundDots) {
+                const gx = d.x * width;
+                const curve = Math.sin(d.x * Math.PI) * -12 * scale;
+                const gy = groundY + curve + d.yOffset * scale;
+                ctx.fillStyle = d.color;
+                ctx.globalAlpha = d.alpha;
+                ctx.beginPath();
+                ctx.arc(gx, gy, d.size * scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
 
-            // ASCII квітка
-            const stepX = 11 * scale;
-            const stepY = 14 * scale;
-            const radius = 150 * scale * ease * breathe;
+            // 2. Рожеві партікли, які летять із землі вверх (посилюються під час підйому)
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#ff2a85';
+            for (let i = 0; i < risingParticles.length; i++) {
+                const pt = risingParticles[i];
+                pt.y -= pt.speedY * (0.6 + p * 0.9);
+                pt.x += Math.sin(time * 2 + pt.phase) * 0.0008 + pt.drift;
 
-            ctx.font = `bold ${Math.max(8, 10 * scale)}px "Courier New", monospace`;
-
-            let charIdx = 0;
-            for (let y = -160 * scale; y <= 160 * scale; y += stepY) {
-                for (let x = -160 * scale; x <= 160 * scale; x += stepX) {
-                    const dist = Math.hypot(x, y);
-                    const angle = Math.atan2(y, x);
-                    const petal = Math.cos(angle * 6 + time * 0.3) * 0.25 + 0.75;
-                    const maxR = radius * petal;
-
-                    if (dist < maxR && dist > 14 * scale) {
-                        const intensity = 1 - (dist / maxR);
-                        const ch = textPhrase[charIdx % textPhrase.length];
-                        charIdx++;
-
-                        ctx.fillStyle = `rgba(255, ${40 + intensity * 80}, ${140 + intensity * 80}, ${0.3 + intensity * 0.7})`;
-                        ctx.shadowColor = "#ff1493";
-                        ctx.shadowBlur = intensity * 12;
-                        ctx.fillText(ch, cx + x, cy + y);
-                    }
+                if (pt.y < 0.05) {
+                    risingParticles[i] = createParticle(false);
                 }
+
+                const fade = Math.min(1, (pt.y - 0.05) * 2) * (0.4 + p * 0.6);
+                ctx.fillStyle = `rgba(255, ${80 + Math.floor(pt.phase * 15) % 80}, 175, ${pt.alpha * fade})`;
+                ctx.beginPath();
+                ctx.arc(pt.x * width, pt.y * height, pt.size * scale, 0, Math.PI * 2);
+                ctx.fill();
             }
-
-            // Жовта неонова серединка
-            const coreR = (14 + Math.sin(time * 4) * 2) * scale * ease;
-            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 1.8);
-            grad.addColorStop(0, "rgba(255, 255, 120, 1)");
-            grad.addColorStop(0.5, "rgba(255, 200, 0, 0.7)");
-            grad.addColorStop(1, "rgba(255, 100, 0, 0)");
-
-            ctx.shadowBlur = 20;
-            ctx.shadowColor = "#ffea00";
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, coreR * 1.8, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Частинки + сердечка
-            ctx.shadowBlur = 8;
-            ctx.shadowColor = "#ff69b4";
-            for (const p of particles) {
-                p.x += p.vx;
-                p.y += p.vy + Math.sin(time * 2 + p.phase) * 0.3;
-                if (p.y < -240) {
-                    p.y = 240;
-                    p.x = (Math.random() - 0.5) * 350;
-                }
-                const a = 0.25 + 0.6 * Math.abs(Math.sin(time + p.phase));
-                ctx.fillStyle = `rgba(255, 105, 180, ${a})`;
-                ctx.font = p.isEmoji 
-                    ? `${Math.max(12, 16 * scale)}px sans-serif` 
-                    : `bold ${Math.max(8, 10 * scale)}px "Courier New", monospace`;
-                ctx.fillText(p.char, cx + p.x * scale, cy + p.y * scale);
-            }
-
             ctx.shadowBlur = 0;
+
+            // 3. Розрахунок стебла (від зігнутого до прямого)
+            const stemH = (165 + p * 55) * scale;
+            const bendX = (1 - p) * 115 * scale + Math.sin(time * 1.5) * 6 * scale;
+            const topX = baseX + bendX;
+            const topY = groundY - stemH + (1 - p) * 55 * scale;
+
+            const ctrlX = baseX + bendX * 0.45 - (1 - p) * 20 * scale;
+            const ctrlY = groundY - stemH * 0.65;
+
+            // Малюємо стебло точками
+            for (let i = 0; i <= 110; i++) {
+                const t = i / 110;
+                const sx = (1 - t) * (1 - t) * baseX + 2 * (1 - t) * t * ctrlX + t * t * topX;
+                const sy = (1 - t) * (1 - t) * groundY + 2 * (1 - t) * t * ctrlY + t * t * topY;
+                for (let j = 0; j < 2; j++) {
+                    const ox = (Math.random() - 0.5) * 5 * scale;
+                    const oy = (Math.random() - 0.5) * 3 * scale;
+                    ctx.fillStyle = `rgba(225, 165, 200, ${0.45 + Math.random() * 0.45})`;
+                    ctx.beginPath();
+                    ctx.arc(sx + ox, sy + oy, 1.2 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Листочки на стеблі
+            const leaf1T = 0.25;
+            const l1x = (1 - leaf1T) * (1 - leaf1T) * baseX + 2 * (1 - leaf1T) * leaf1T * ctrlX + leaf1T * leaf1T * topX;
+            const l1y = (1 - leaf1T) * (1 - leaf1T) * groundY + 2 * (1 - leaf1T) * leaf1T * ctrlY + leaf1T * leaf1T * topY;
+            drawDottedLeaf(l1x, l1y, -2.5 + p * 0.2, 48 * scale, 16 * scale, 0.75);
+            drawDottedLeaf(l1x, l1y + 8 * scale, -0.5 - p * 0.15, 52 * scale, 17 * scale, 0.75);
+
+            const leaf2T = 0.55;
+            const l2x = (1 - leaf2T) * (1 - leaf2T) * baseX + 2 * (1 - leaf2T) * leaf2T * ctrlX + leaf2T * leaf2T * topX;
+            const l2y = (1 - leaf2T) * (1 - leaf2T) * groundY + 2 * (1 - leaf2T) * leaf2T * ctrlY + leaf2T * leaf2T * topY;
+            drawDottedLeaf(l2x, l2y, -2.7 + p * 0.3, 42 * scale, 13 * scale, 0.8);
+            drawDottedLeaf(l2x, l2y + 4 * scale, -0.4 - p * 0.2, 40 * scale, 12 * scale, 0.8);
+
+            // 4. Рожевий бутон із частинок (спочатку опущений вниз, потім розкривається вверх)
+            ctx.save();
+            ctx.translate(topX, topY);
+            // Кут нахилу головки квітки: з опущеного (2.4 рад) до рівного вверх (0 рад)
+            const headAngle = (1 - p) * 2.15 + Math.sin(time * 1.5) * 0.05;
+            ctx.rotate(headAngle);
+
+            const glow = 10 + p * 18;
+            ctx.shadowBlur = glow;
+            ctx.shadowColor = '#ff1493';
+
+            const openSpread = 0.45 + p * 0.65; // ступінь розкриття пелюсток
+            for (const d of petalDots) {
+                const heightOffset = -d.t * (68 + p * 15) * scale;
+                const bellWidth = (10 + Math.sin(d.t * Math.PI * 0.85) * (42 * openSpread)) * scale;
+                const x = Math.cos(d.angle) * bellWidth + d.jitterX * scale * 0.4;
+                const y = heightOffset + Math.sin(d.angle) * 6 * scale + d.jitterY * scale * 0.4;
+
+                const gCol = Math.floor(40 + d.shade * 95 + p * 35);
+                const bCol = Math.floor(140 + d.shade * 100);
+                ctx.fillStyle = `rgba(255, ${gCol}, ${bCol}, ${0.35 + d.t * 0.6})`;
+                ctx.beginPath();
+                ctx.arc(x, y, d.size * scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Яскрава серцевина при розквіті
+            if (p > 0.25) {
+                const coreAlpha = (p - 0.25) * 0.9;
+                const grad = ctx.createRadialGradient(0, -32 * scale, 2, 0, -32 * scale, 26 * scale);
+                grad.addColorStop(0, `rgba(255, 230, 245, ${coreAlpha})`);
+                grad.addColorStop(0.5, `rgba(255, 80, 170, ${coreAlpha * 0.7})`);
+                grad.addColorStop(1, 'rgba(255, 20, 147, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(0, -32 * scale, 26 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+            ctx.shadowBlur = 0;
+
             time += 0.02;
             requestAnimationFrame(draw);
         }
 
-        // Тап — повторна анімація
+        // Тап — перезапускає анімацію
         canvas.addEventListener('pointerdown', () => {
-            bloomProgress = 0.05;
+            progress = 0;
             if (tg.HapticFeedback) {
                 tg.HapticFeedback.impactOccurred('medium');
             }
