@@ -3,23 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>diamondart.dev — 3D ASCII Tulip Bouquet 🌷</title>
+    <title>diamondart.dev — 3D ASCII Bouquet 🌷</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background-color: #050505;
-            overflow: hidden;
-            height: 100vh;
-            width: 100vw;
-            user-select: none;
-            font-family: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
-        }
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
+        body { background: #050505; overflow: hidden; height: 100vh; width: 100vw; user-select: none; font-family: 'Consolas', 'Courier New', monospace; }
+        canvas { display: block; width: 100%; height: 100%; }
     </style>
 </head>
 <body>
@@ -33,87 +22,38 @@
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
 
-        // --- Константи 1-в-1 з tulip_bouquet.py ---
-        const BACKGROUND = [5, 5, 5];
-        const SEED = 7;
-
+        // --- Константи з tulip_bouquet.py ---
         const TULIPS = [
             [0.05, -1.05], [-1.00, -0.85], [0.98, -0.72], [-1.60, -0.15],
             [1.55, -0.15], [-0.52, -0.20], [0.55, -0.15], [-1.12, 0.62],
             [1.08, 0.66], [0.08, 0.62], [-0.45, 1.25], [0.62, 1.30]
         ];
-        const TULIP_HEIGHT = 1.24;
-        const TULIP_WIDTH = 1.16;
-        const DEW_PER_PETAL = 3;
-        const LEAF_COUNT = 20;
-        const SPRAY_COUNT = 40;
-        const BLOSSOMS_PER_SPRAY = 11;
-
-        const TURN_ANGLE = -22.77;
-        const SWAY = 0.05;
-        const LEAN = 4.570;
-        const BREATH = 0.22;
-        const CAMERA_TILT = 20.0;
-        const CAMERA_DISTANCE = 17.0;
-        const VIEW_WIDTH = 5.7;
-        const CENTER_HEIGHT = -0.55;
-
-        const SUN_SHADOW = 0.30;
-        const SUN_SHIFT = -0.891;
-        const DUST_COUNT = 70;
-        const DUST_SIZE = 24;
-        const RAY_LIGHT = 0.30;
-
-        const PETAL_COUNT = 30;
-        const PETAL_SIZE = [0.17, 0.30];
-
-        const CHAR_SIZE = 9;
-        const LINE_HEIGHT = 0.95;
-        const CELL_FILL = 0.56;
-        const BRIGHTNESS = 1.55;
-        const OUTLINE = 0.52;
-        const OCCLUSION = 0.62;
-        const TRANSLUCENCY = 0.42;
+        const TULIP_HEIGHT = 1.24, TULIP_WIDTH = 1.16;
+        const TURN_ANGLE = -22.77, CAMERA_TILT = 20.0, CAMERA_DISTANCE = 17.0;
+        const VIEW_WIDTH = 5.7, CENTER_HEIGHT = -0.55;
+        const KNOT = [0.0, -2.30, 0.0];
+        const BRIGHTNESS = 1.55, OUTLINE = 0.52, TRANSLUCENCY = 0.42, CELL_FILL = 0.56;
 
         const PETAL_PINK = [246, 112, 146], PETAL_DEEP = [206, 30, 86], PETAL_PALE = [255, 230, 226];
-        const PETAL_BASE = [244, 226, 170];
-        const STEM_COLOR = [112, 150, 70];
-        const LEAF_LIGHT = [116, 160, 66], LEAF_DARK = [22, 56, 26];
-        const TWIG_COLOR = [116, 136, 60];
+        const PETAL_BASE = [244, 226, 170], STEM_COLOR = [112, 150, 70];
+        const LEAF_LIGHT = [116, 160, 66], LEAF_DARK = [22, 56, 26], TWIG_COLOR = [116, 136, 60];
         const BLOSSOM_COLORS = [[255, 246, 224], [255, 246, 224], [236, 150, 168], [188, 196, 134]];
         const PAPER_LIGHT = [250, 228, 196], PAPER_DARK = [150, 108, 76];
         const RIBBON_LIGHT = [255, 176, 180], RIBBON_DARK = [176, 78, 92];
         const SUN_COLOR = [255, 232, 198], SHADE_COLOR = [228, 184, 170];
         const DUST_COLOR = [255, 206, 130];
-        const RAY_COLOR = [255, 176, 104];
-        const ANTHER_COLOR = [92, 62, 40], PISTIL_COLOR = [222, 218, 132];
-
-        const USERNAME = "diamondart.dev";
-        const HUD_SIZE = 25;
-        const HUD_MARGIN = 56;
-        const HUD_COLOR = "rgb(190,190,190)";
-        const HUD_DIM = "rgb(130,130,130)";
-
-        const EMPTY_M = 0, TULIP_M = 1, STEM_M = 2, LEAF_M = 3, BLOSSOM_M = 4, PAPER_M = 5, RIBBON_M = 6, PETAL_M = 7;
-        const TOKENS = [
-            [" ", " ", " "],
-            ["(;)", "tulip()", "tulip{}bloom()"],
-            ["|;", "stem|", "stem()"],
-            [";,", "leaf;", "leaf()"],
-            ["*", "*o", "@*"],
-            [":;", "wrap=", "paper[]="],
-            ["=-", "bow()", "ribbon[]"],
-            ["~", "petal", "petal"]
-        ];
-
-        const TAU = Math.PI * 2;
-        const KNOT = [0.0, -2.30, 0.0];
         const KEY_LIGHT = norm([-0.62, 0.55, 0.56]);
 
-        // --- PRNG (Mulberry32) ---
+        const TOKENS = [
+            [" ", " ", " "], ["(;)", "tulip()", "tulip{}bloom()"], ["|;", "stem|", "stem()"],
+            [";,", "leaf;", "leaf()"], ["*", "*o", "@*"], [":;", "wrap=", "paper[]="],
+            ["=-", "bow()", "ribbon[]"], ["~", "petal", "petal"]
+        ];
+        const TAU = Math.PI * 2;
+
         function makeRng(s) {
             let a = s >>> 0;
-            return function() {
+            return () => {
                 let t = a += 0x6D2B79F5;
                 t = Math.imul(t ^ (t >>> 15), t | 1);
                 t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -122,748 +62,304 @@
         }
         function randn(rng) {
             let u = 0, v = 0;
-            while (u === 0) u = rng();
-            while (v === 0) v = rng();
-            return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(TAU * v);
+            while (!u) u = rng(); while (!v) v = rng();
+            return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
         }
-
-        // --- Векторна математика ---
-        function norm(v) {
-            const l = Math.hypot(v[0], v[1], v[2]) || 1e-9;
-            return [v[0] / l, v[1] / l, v[2] / l];
-        }
-        function cross(a, b) {
-            return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
-        }
+        function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1e-9; return [v[0]/l, v[1]/l, v[2]/l]; }
+        function cross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
         function dot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
-        function smoothstep(lo, hi, x) {
-            x = Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
-            return x * x * (3.0 - 2.0 * x);
-        }
-        function mix(a, b, t) {
-            t = Math.max(0, Math.min(1, t));
-            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-        }
+        function smoothstep(lo, hi, x) { x = Math.max(0, Math.min(1, (x - lo) / (hi - lo))); return x * x * (3 - 2 * x); }
+        function mix(a, b, t) { t = Math.max(0, Math.min(1, t)); return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
         function domeHeight(x, z) { return 1.55 - 0.24 * x * x - 0.62 * z; }
-
-        function bezier(points, n) {
-            const out = [];
-            for (let i = 0; i < n; i++) {
-                const t = n === 1 ? 0 : i / (n - 1);
-                const u = 1 - t;
-                out.push([
-                    u*u*u*points[0][0] + 3*t*u*u*points[1][0] + 3*t*t*u*points[2][0] + t*t*t*points[3][0],
-                    u*u*u*points[0][1] + 3*t*u*u*points[1][1] + 3*t*t*u*points[2][1] + t*t*t*points[3][1],
-                    u*u*u*points[0][2] + 3*t*u*u*points[1][2] + 3*t*t*u*points[2][2] + t*t*t*points[3][2]
-                ]);
-            }
-            return out;
-        }
-        function pathLength(path) {
-            let s = 0;
-            for (let i = 1; i < path.length; i++) {
-                s += Math.hypot(path[i][0]-path[i-1][0], path[i][1]-path[i-1][1], path[i][2]-path[i-1][2]);
-            }
-            return s;
-        }
-        function resample(path, n) {
-            const out = [];
-            const m = path.length - 1;
-            for (let i = 0; i < n; i++) {
-                const f = (n === 1 ? 0 : i / (n - 1)) * m;
-                const j = Math.min(Math.floor(f), m - 1);
-                const t = f - j;
-                out.push([
-                    path[j][0] + (path[j+1][0] - path[j][0]) * t,
-                    path[j][1] + (path[j+1][1] - path[j][1]) * t,
-                    path[j][2] + (path[j+1][2] - path[j][2]) * t
-                ]);
-            }
-            return out;
-        }
-        function flowerFrame(axis, spin) {
-            const ref = Math.abs(axis[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0];
-            const side = norm(cross(ref, axis));
-            const other = cross(side, axis);
-            const c = Math.cos(spin), s = Math.sin(spin);
+        function bezier(p, t) {
+            const u = 1 - t;
             return [
-                [c*side[0] + s*other[0], c*side[1] + s*other[1], c*side[2] + s*other[2]],
-                axis,
-                [c*other[0] - s*side[0], c*other[1] - s*side[1], c*other[2] - s*side[2]]
-            ];
-        }
-        function matMulVec(v, f) {
-            return [
-                v[0]*f[0][0] + v[1]*f[1][0] + v[2]*f[2][0],
-                v[0]*f[0][1] + v[1]*f[1][1] + v[2]*f[2][1],
-                v[0]*f[0][2] + v[1]*f[1][2] + v[2]*f[2][2]
+                u*u*u*p[0][0]+3*t*u*u*p[1][0]+3*t*t*u*p[2][0]+t*t*t*p[3][0],
+                u*u*u*p[0][1]+3*t*u*u*p[1][1]+3*t*t*u*p[2][1]+t*t*t*p[3][1],
+                u*u*u*p[0][2]+3*t*u*u*p[1][2]+3*t*t*u*p[2][2]+t*t*t*p[3][2]
             ];
         }
 
-        // --- Поліном 4-го ступеня (точна апроксимація np.polyfit(knots, profile, 4)) ---
-        function evalProfile(knots, vals, x) {
-            // Лагранж для 5 вузлів = єдиний поліном 4-го ступеня
-            let res = 0;
-            for (let i = 0; i < 5; i++) {
-                let term = vals[i];
-                for (let j = 0; j < 5; j++) {
-                    if (i !== j) term *= (x - knots[j]) / (knots[i] - knots[j]);
-                }
-                res += term;
-            }
-            return res;
-        }
+        // --- Збираємо клітинки 1 раз у масив для 60 FPS анімації ---
+        let cellsWrap = [];   // обгортка + бант (показуються одразу)
+        let cellsFlower = []; // квіти + стебла + листя + гіпсофіла (злітаються)
+        let dust = [];
+        let W = 0, H = 0, dpr = 1, charSize = 7, cellW = 5, cellH = 7;
+        let animProgress = 0, time = 0;
 
-        function boxBlur(arr, w, h, radius, axis) {
-            const out = new Float32Array(w * h);
-            if (axis === 1) { // horizontal
-                for (let y = 0; y < h; y++) {
-                    let sum = 0;
-                    const row = y * w;
-                    for (let x = -radius; x <= radius; x++) {
-                        sum += arr[row + Math.max(0, Math.min(w - 1, x))];
-                    }
-                    const span = 2 * radius + 1;
-                    for (let x = 0; x < w; x++) {
-                        out[row + x] = sum / span;
-                        const removeX = Math.max(0, Math.min(w - 1, x - radius));
-                        const addX = Math.max(0, Math.min(w - 1, x + radius + 1));
-                        sum += arr[row + addX] - arr[row + removeX];
-                    }
-                }
-            } else { // vertical
-                for (let x = 0; x < w; x++) {
-                    let sum = 0;
-                    for (let y = -radius; y <= radius; y++) {
-                        sum += arr[Math.max(0, Math.min(h - 1, y)) * w + x];
-                    }
-                    const span = 2 * radius + 1;
-                    for (let y = 0; y < h; y++) {
-                        out[y * w + x] = sum / span;
-                        const removeY = Math.max(0, Math.min(h - 1, y - radius));
-                        const addY = Math.max(0, Math.min(h - 1, y + radius + 1));
-                        sum += arr[addY * w + x] - arr[removeY * w + x];
-                    }
-                }
-            }
-            return out;
-        }
-
-        // --- Генерація 3D-букета (1-в-1 з класу Bouquet) ---
-        class Bouquet {
-            constructor(spacing) {
-                this.spacing = spacing;
-                this.rng = makeRng(SEED);
-                this.grain = makeRng(SEED + 2);
-                this.pts = []; // { px,py,pz, nx,ny,nz, r,g,b, m }
-                this.openValues = [];
-                this.build();
-            }
-
-            add(offset, local, nrm, col, mat) {
-                this.pts.push({
-                    px: KNOT[0] + offset[0] + local[0],
-                    py: KNOT[1] + offset[1] + local[1],
-                    pz: KNOT[2] + offset[2] + local[2],
-                    nx: nrm[0], ny: nrm[1], nz: nrm[2],
-                    r: col[0], g: col[1], b: col[2], m: mat
-                });
-            }
-
-            addGrid(grid, nRows, nCols, colors, mat, keepMask, offset = [0,0,0]) {
-                for (let i = 0; i < nRows; i++) {
-                    for (let j = 0; j < nCols; j++) {
-                        const idx = i * nCols + j;
-                        if (keepMask && !keepMask[idx]) continue;
-                        const i0 = Math.max(0, i - 1), i1 = Math.min(nRows - 1, i + 1);
-                        const j0 = Math.max(0, j - 1), j1 = Math.min(nCols - 1, j + 1);
-                        const p1 = grid[i1 * nCols + j], p0 = grid[i0 * nCols + j];
-                        const q1 = grid[i * nCols + j1], q0 = grid[i * nCols + j0];
-                        const d1 = [p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]];
-                        const d2 = [q1[0]-q0[0], q1[1]-q0[1], q1[2]-q0[2]];
-                        const n = norm(cross(d1, d2));
-                        this.add(offset, grid[idx], n, colors[idx], mat);
-                    }
-                }
-            }
-
-            tube(path, radius, colorFn, mat, offset = [0,0,0]) {
-                const n = Math.max(3, Math.floor(pathLength(path) / this.spacing));
-                const center = resample(path, n);
-                const prof = Array.isArray(radius) ? radius : [radius];
-                const rMax = Math.max(...prof);
-                const m = Math.max(6, Math.floor(TAU * rMax / this.spacing));
-                for (let i = 0; i < n; i++) {
-                    const t = n === 1 ? 0 : i / (n - 1);
-                    const f = t * (prof.length - 1);
-                    const j = Math.min(Math.floor(f), prof.length - 1);
-                    const r = prof.length === 1 ? prof[0] : prof[j] + (prof[Math.min(j+1, prof.length-1)] - prof[j]) * (f - j);
-                    const c0 = center[Math.max(0, i - 1)], c1 = center[Math.min(n - 1, i + 1)];
-                    const tang = norm([c1[0]-c0[0], c1[1]-c0[1], c1[2]-c0[2]]);
-                    const side = norm(cross(tang, [0.31, 0.22, 0.92]));
-                    const up = cross(side, tang);
-                    const col = colorFn(t);
-                    for (let k = 0; k < m; k++) {
-                        const a = TAU * k / m;
-                        const ca = Math.cos(a), sa = Math.sin(a);
-                        const nrm = [side[0]*ca + up[0]*sa, side[1]*ca + up[1]*sa, side[2]*ca + up[2]*sa];
-                        const pos = [center[i][0] + nrm[0]*r, center[i][1] + nrm[1]*r, center[i][2] + nrm[2]*r];
-                        this.add(offset, pos, nrm, col, mat);
-                    }
-                }
-                return center;
-            }
-
-            paper() {
-                const sp = this.spacing;
-                for (let layer = 0; layer < 2; layer++) {
-                    const corners = layer === 0 ? 5 : 7;
-                    const turn = layer === 0 ? 0.5 : 0.1;
-                    const nA = Math.floor(TAU * 2.6 / sp);
-                    const nS = Math.floor(5.8 / sp);
-                    const grid = new Array(nS * nA);
-                    const colors = new Array(nS * nA);
-                    const keep = new Uint8Array(nS * nA);
-                    for (let i = 0; i < nS; i++) {
-                        const s = i / (nS - 1);
-                        for (let j = 0; j < nA; j++) {
-                            const a = -Math.PI + TAU * j / nA;
-                            const side = Math.abs(a) / Math.PI;
-                            const wedge = Math.abs((((a / TAU * corners + turn) % 1) + 1) % 1 * 2 - 1);
-                            const limit = 0.35 + 0.50 * smoothstep(0, 0.55, side) + 0.10 * smoothstep(0.5, 1, side);
-                            const q = s * (limit + 0.12 * wedge * smoothstep(0.05, 0.3, side) - 0.05 * layer);
-                            const fold = Math.sin(a * 9 + 1.4 * layer) + 0.5 * Math.sin(a * 16 + 2.0);
-                            const lip = smoothstep(0.80, 1.0, s) * (1.0 - smoothstep(0.35, 0.75, side));
-                            let r = 0.30 + 2.35 * Math.pow(Math.max(0, q), 0.80) + 0.10 * layer * smoothstep(0.1, 0.5, q) + 0.14 * lip;
-                            r += 0.055 * fold * smoothstep(0, 0.2, q) * (1 - 0.6 * q);
-                            const y = 5.0 * q - 0.16 * lip * lip;
-                            const idx = i * nA + j;
-                            grid[idx] = [r * Math.sin(a), y, r * Math.cos(a)];
-                            const tone = 0.66 + 0.16 * fold * (1 - 0.6 * q) + 0.10 * s - 0.35 * Math.exp(-Math.pow(q / 0.07, 2));
-                            let c = mix(PAPER_DARK, PAPER_LIGHT, tone);
-                            c = mix(c, [255, 244, 216], 0.8 * smoothstep(0.975, 0.99, s));
-                            colors[idx] = c;
-                            keep[idx] = (layer === 1 && side > 0.62 && s < 0.80) ? 0 : 1;
-                        }
-                    }
-                    this.addGrid(grid, nS, nA, colors, PAPER_M, keep);
-                }
-                const nA2 = Math.floor(TAU * 1.4 / sp);
-                const nS2 = Math.floor(2.5 / sp);
-                const g2 = new Array(nS2 * nA2), c2 = new Array(nS2 * nA2), k2 = new Uint8Array(nS2 * nA2);
-                for (let i = 0; i < nS2; i++) {
-                    const s = i / (nS2 - 1);
-                    for (let j = 0; j < nA2; j++) {
-                        const a = TAU * j / nA2;
-                        const fold = Math.sin(a * 7) + 0.5 * Math.sin(a * 12 + 1.0);
-                        const r = (0.30 + 0.72 * Math.sin(Math.PI / 2 * Math.pow(s, 0.8))) * (1 + 0.10 * fold * (1 - 0.4 * s));
-                        const idx = i * nA2 + j;
-                        g2[idx] = [r * Math.sin(a), -1.75 * s + 0.05 * fold * s, r * Math.cos(a)];
-                        c2[idx] = mix(PAPER_DARK, PAPER_LIGHT, 0.55 + 0.26 * fold + 0.15 * s);
-                        k2[idx] = (Math.cos(a) > -0.55 && s >= 0) ? 1 : 0;
-                    }
-                }
-                this.addGrid(g2, nS2, nA2, c2, PAPER_M, k2);
-            }
-
-            ribbon() {
-                const sp = this.spacing;
-                const nA = Math.floor(TAU * 0.5 / sp);
-                const nH = Math.max(6, Math.floor(0.30 / sp));
-                const g = new Array(nH * nA), c = new Array(nH * nA);
-                for (let i = 0; i < nH; i++) {
-                    const h = -1 + 2 * i / (nH - 1);
-                    for (let j = 0; j < nA; j++) {
-                        const a = TAU * j / nA;
-                        const idx = i * nA + j;
-                        g[idx] = [0.40 * Math.sin(a), 0.13 * h, 0.40 * Math.cos(a)];
-                        c[idx] = mix(RIBBON_DARK, RIBBON_LIGHT, 0.6 + 0.3 * Math.cos(h * 7));
-                    }
-                }
-                this.addGrid(g, nH, nA, c, RIBBON_M);
-
-                const front = [0.0, 0.02, 0.46];
-                for (const sign of [-1, 1]) {
-                    const loop = bezier([[0,0,0], [sign*1.25, 0.95, 0.20], [sign*1.75, -0.70, 0.34], [0,0,0.10]], 80);
-                    const tail = bezier([[0,0,0.05], [sign*0.35, -0.50, 0.42], [sign*0.50, -1.15, 0.75], [sign*1.05, -2.05, 0.80]], 60);
-                    for (const [path, width] of [[loop, 0.14], [tail, 0.15]]) {
-                        const n = Math.floor(pathLength(path) / sp * 1.2);
-                        const center = resample(path, n);
-                        const nv = Math.max(7, Math.floor(2 * width / sp * 1.2));
-                        const gr = new Array(n * nv), cl = new Array(n * nv);
-                        for (let i = 0; i < n; i++) {
-                            const t = n === 1 ? 0 : i / (n - 1);
-                            const p0 = center[Math.max(0, i-1)], p1 = center[Math.min(n-1, i+1)];
-                            const flat = norm(cross([p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]], [0, 0, 1]));
-                            const across = norm([0.8*flat[0], 0.8*flat[1], 0.8*flat[2] + 0.5]);
-                            const w = width * (0.35 + 0.65 * smoothstep(0, 0.2, t));
-                            for (let j = 0; j < nv; j++) {
-                                const v = -1 + 2 * j / (nv - 1);
-                                const idx = i * nv + j;
-                                gr[idx] = [front[0]+center[i][0]+across[0]*w*v, front[1]+center[i][1]+across[1]*w*v, front[2]+center[i][2]+across[2]*w*v];
-                                cl[idx] = mix(RIBBON_DARK, RIBBON_LIGHT, 0.55 + 0.35 * Math.sin(9 * t + sign) + 0.25 * Math.pow(Math.abs(v), 4));
-                            }
-                        }
-                        this.addGrid(gr, n, nv, cl, RIBBON_M);
-                    }
-                }
-                for (let i = 0; i < 900; i++) {
-                    const b = norm([randn(this.grain), randn(this.grain), randn(this.grain)]);
-                    this.add([0,0,0], [front[0]+b[0]*0.15, front[1]+b[1]*0.14, front[2]+0.08+b[2]*0.10], b, RIBBON_LIGHT, RIBBON_M);
-                }
-            }
-
-            stem(end, radius, color, mat) {
-                const e = [end[0]-KNOT[0], end[1]-KNOT[1], end[2]-KNOT[2]];
-                const path = bezier([[0,0,0], [e[0]*0.15, e[1]*0.35, e[2]*0.15], [e[0]*0.75, e[1]*0.68, e[2]*0.75], e], 40);
-                this.tube(path, radius, () => color, mat);
-                return path;
-            }
-
-            tulip(base) {
-                const rng = this.rng;
-                const sp = this.spacing;
-                const angleOpen = rng() * TAU;
-                const open = 1.0 - BREATH * (0.5 - 0.5 * Math.cos(LEAN + angleOpen * 0.3));
-                this.openValues.push(open);
-
-                const size = 0.88 + rng() * 0.22;
-                const deep = rng() * 0.55;
-                const loose = 0.35 + rng() * 0.65;
-                const path = this.stem(base, 0.055, STEM_COLOR, STEM_M);
-                const pEnd = path[path.length - 1], pPrev = path[path.length - 6];
-                const axis = norm([
-                    (pEnd[0]-pPrev[0])*1.0 + (rng()-0.5)*0.4,
-                    (pEnd[1]-pPrev[1])*1.0 + (rng()-0.5)*0.4,
-                    (pEnd[2]-pPrev[2])*1.0 + (rng()-0.5)*0.4 + 0.12
-                ]);
-                const frame = flowerFrame(axis, rng() * TAU);
-
-                const knots = [0.0, 0.14, 0.42, 0.75, 1.0];
-                const closed = [0.04, 0.25, 0.35, 0.27, 0.08];
-                const openedTarget = [0.04, 0.29, 0.43, 0.41, 0.35];
-                const opened = closed.map((c, idx) => c + loose * (openedTarget[idx] - c));
-                const blended = closed.map((c, idx) => c + (opened[idx] - c) * open);
-                const flare = loose * open;
-
-                const nS = Math.floor(1.25 * TULIP_HEIGHT / sp);
-                const nU = Math.floor(1.15 / sp);
-
-                for (let petal = 0; petal < 6; petal++) {
-                    const outer = petal % 2 === 0;
-                    const turn = (rng() - 0.5) * 0.20;
-                    const tall = 0.93 + rng() * 0.13;
-                    const lean = -0.03 + rng() * 0.08;
-                    const wave = rng() * TAU;
-
-                    const dews = [];
-                    if (outer) {
-                        for (let d = 0; d < DEW_PER_PETAL; d++) {
-                            dews.push([0.25 + rng() * 0.60, -0.7 + rng() * 1.4, 0.026 + rng() * 0.014]);
-                        }
-                    }
-
-                    const grid = new Array(nS * nU);
-                    const cols = new Array(nS * nU);
-                    for (let i = 0; i < nS; i++) {
-                        const s = i / (nS - 1);
-                        const outline = Math.pow(Math.sin(Math.PI * (0.15 + 0.62 * s)), 0.65) * Math.pow(1 - Math.pow(s, 6), 0.55);
-                        const rBase = evalProfile(knots, blended, s) * TULIP_WIDTH;
-                        for (let j = 0; j < nU; j++) {
-                            const u = -1 + 2 * j / (nU - 1);
-                            const angle = TAU * petal / 6 + turn + (62 * Math.PI / 180) * outline * u;
-                            let r = rBase * ((outer ? 1.07 : 0.90) + 0.060 * u - 0.07 * u * u);
-                            r += lean * flare * s * s + 0.020 * Math.exp(-Math.pow(u / 0.10, 2)) * Math.sin(Math.PI * s);
-                            r += 0.010 * Math.cos(u * 11) * Math.sin(Math.PI * s);
-                            r += (0.012 * Math.sin(5 * u + wave) * Math.abs(u) + 0.05 * flare * (1 - u * u)) * Math.pow(s, 5);
-                            const height = TULIP_HEIGHT * tall * s * (outer ? 1.0 : 1.04) - 0.035 * flare * Math.pow(s, 6);
-                            const loc = [r * Math.cos(angle) * size, height * size, r * Math.sin(angle) * size];
-                            const idx = i * nU + j;
-                            grid[idx] = matMulVec(loc, frame);
-
-                            const border = 0.70 + 0.07 * Math.sin(17 * s + wave) + 0.05 * Math.sin(31 * s + 2 * wave * Math.sign(u)) - 0.30 * smoothstep(0.55, 1.0, s);
-                            const flame = smoothstep(border + 0.20, border - 0.22, Math.abs(u));
-                            let col = mix(PETAL_PALE, PETAL_PINK, flame * (0.55 + 0.45 * smoothstep(1.0, 0.6, s)));
-                            const heart = Math.exp(-Math.pow(u / (0.48 - 0.22 * s), 2)) * smoothstep(0.98, 0.40, s);
-                            col = mix(col, PETAL_DEEP, Math.min(1, 0.72 * heart + deep * 0.45 * flame));
-                            const vein = Math.pow(0.5 + 0.5 * Math.cos(u * 14 * (1 - 0.2 * s) + 0.5 * Math.sin(5 * s + wave)), 3);
-                            col = mix(col, PETAL_DEEP, 0.30 * vein * flame);
-                            col = mix(col, PETAL_PALE, 0.35 * Math.exp(-Math.pow(u / 0.07, 2)) * smoothstep(0.95, 0.5, s) * smoothstep(0.1, 0.3, s));
-                            col = mix(col, PETAL_BASE, 0.85 * smoothstep(0.22, 0.02, s));
-                            if (!outer) {
-                                const shade = 0.92 - 0.34 * smoothstep(0.35, 0.95, Math.abs(u)) * smoothstep(0.98, 0.70, s);
-                                col = [col[0]*shade, col[1]*shade, col[2]*shade];
-                            }
-                            for (const [dS, dU, drop] of dews) {
-                                const ds = (s - dS) * TULIP_HEIGHT;
-                                const du = (u - dU) * 0.42;
-                                const dk = 1.0 - 0.30 * Math.exp(-((ds + 0.9*drop)**2 + du**2) / (drop*drop));
-                                col = [col[0]*dk, col[1]*dk, col[2]*dk];
-                                col = mix(col, [255, 255, 255], 0.92 * Math.exp(-(ds**2 + du**2) / ((0.75*drop)**2)));
-                            }
-                            cols[idx] = col;
-                        }
-                    }
-                    this.addGrid(grid, nS, nU, cols, TULIP_M, null, pEnd);
-                }
-
-                // Тичинки та маточка
-                for (let j = 0; j < 7; j++) {
-                    const mult = j === 6 ? 0.0 : 0.13;
-                    const out = [Math.cos(TAU * j / 6) * mult, 0.0, Math.sin(TAU * j / 6) * mult];
-                    const tall = j === 6 ? 0.46 : 0.50;
-                    const line = [
-                        matMulVec([out[0]*0.4*size, 0, out[2]*0.4*size], frame),
-                        matMulVec([out[0]*size, tall*0.5*size, out[2]*size], frame),
-                        matMulVec([out[0]*1.15*size, tall*size, out[2]*1.15*size], frame)
-                    ];
-                    const radii = j === 6 ? [0.05, 0.05, 0.07] : [0.014, 0.018, 0.036];
-                    this.tube(line, radii, (t) => j === 6 ? PISTIL_COLOR : (t > 0.45 ? ANTHER_COLOR : PISTIL_COLOR), STEM_M, pEnd);
-                }
-            }
-
-            leaf(k) {
-                const rng = this.rng;
-                const sp = this.spacing;
-                const az = TAU * k * 0.618;
-                const reach = 0.7 + rng() * 1.05;
-                const x = reach * Math.sin(az), z = reach * Math.cos(az) * 0.8;
-                const end = [x, domeHeight(x, z) - rng() * 0.55 - KNOT[1], z];
-                const raw = bezier([[0,0,0], [end[0]*0.2, end[1]*0.35, end[2]*0.2], [end[0]*0.6, end[1]*0.75, end[2]*0.6], end], 60);
-                const nT = Math.floor(5.0 / sp);
-                const path = resample(raw, nT);
-                const nV = Math.floor(0.55 / sp);
-                const out = norm([x + 1e-6, 0, z]);
-                const rawSide = cross([0, 1, 0], out);
-                const rnd = rng() - 0.5;
-                const side = norm([rawSide[0] + rnd*out[0], rawSide[1] + rnd*out[1], rawSide[2] + rnd*out[2]]);
-                const wMax = 0.17 + rng() * 0.08;
-                const grid = new Array(nT * nV), cols = new Array(nT * nV);
-                for (let i = 0; i < nT; i++) {
-                    const t = i / (nT - 1);
-                    const w = wMax * Math.pow(Math.sin(Math.PI * Math.pow(t, 1.5)), 0.8);
-                    for (let j = 0; j < nV; j++) {
-                        const v = -1 + 2 * j / (nV - 1);
-                        const idx = i * nV + j;
-                        grid[idx] = [
-                            path[i][0] + side[0]*w*v + out[0]*0.10*v*v,
-                            path[i][1] + side[1]*w*v + out[1]*0.10*v*v,
-                            path[i][2] + side[2]*w*v + out[2]*0.10*v*v
-                        ];
-                        const tone = 0.20 + 0.60 * t - 0.30 * Math.exp(-Math.pow(v / 0.16, 2)) + 0.12 * Math.cos(v * 16);
-                        cols[idx] = mix(LEAF_DARK, LEAF_LIGHT, tone);
-                    }
-                }
-                this.addGrid(grid, nT, nV, cols, LEAF_M);
-            }
-
-            spray(k) {
-                const rng = this.rng;
-                const sp = this.spacing;
-                const az = TAU * k * 0.618;
-                const reach = 1.85 * Math.sqrt((k + 0.5) / SPRAY_COUNT);
-                let x = reach * Math.sin(az);
-                const z = reach * Math.cos(az) * (Math.cos(az) > 0 ? 0.55 : 0.85);
-                if (z > 0) x *= 0.82;
-                const lift = z < -0.3 ? 0.75 + 0.35 * rng() : 0.30 * rng() + 0.42;
-                const path = this.stem([x, domeHeight(x, z) + lift, z], 0.014, TWIG_COLOR, STEM_M);
-                const baseCol = BLOSSOM_COLORS[Math.floor(rng() * BLOSSOM_COLORS.length)];
-                const ballCount = Math.max(20, Math.floor(0.10 / (sp * sp)));
-                for (let j = 0; j < BLOSSOMS_PER_SPRAY; j++) {
-                    const root = path[Math.floor(path.length * (0.80 + rng() * 0.19))];
-                    const dir = norm([randn(rng), randn(rng) + 0.9, randn(rng)]);
-                    const len = 0.16 + rng() * 0.28;
-                    const end = [root[0]+dir[0]*len, root[1]+dir[1]*len, root[2]+dir[2]*len];
-                    const nTw = Math.max(4, Math.floor(0.5 / sp));
-                    for (let i = 0; i < nTw; i++) {
-                        const t = i / (nTw - 1);
-                        this.add([0,0,0], [root[0]+(end[0]-root[0])*t, root[1]+(end[1]-root[1])*t, root[2]+(end[2]-root[2])*t],
-                                 [0, 0.5, 0.8], [TWIG_COLOR[0]*0.9, TWIG_COLOR[1]*0.9, TWIG_COLOR[2]*0.9], STEM_M);
-                    }
-                    const br = 0.032 + rng() * 0.022;
-                    const mult = 0.85 + rng() * 0.20;
-                    const col = [baseCol[0]*mult, baseCol[1]*mult, baseCol[2]*mult];
-                    for (let b = 0; b < ballCount; b++) {
-                        const n = norm([randn(this.grain), randn(this.grain), randn(this.grain)]);
-                        this.add(end, [n[0]*br, n[1]*br, n[2]*br], n, col, BLOSSOM_M);
-                    }
-                }
-            }
-
-            build() {
-                this.paper();
-                this.ribbon();
-                for (const [x, z] of TULIPS) this.tulip([x, domeHeight(x, z), z]);
-                for (let k = 0; k < LEAF_COUNT; k++) this.leaf(k);
-                for (let k = 0; k < SPRAY_COUNT; k++) this.spray(k);
-            }
-        }
-
-        // --- Падаючі пелюстки (1-в-1 з класу Petals) ---
-        function generatePetals() {
-            const rng = makeRng(SEED + 3);
-            const ROWS = 13, COLS = 10;
-            const out = [];
-            for (let i = 0; i < PETAL_COUNT; i++) {
-                const size = PETAL_SIZE[0] + rng() * (PETAL_SIZE[1] - PETAL_SIZE[0]);
-                const axis = norm([randn(rng), randn(rng), randn(rng)]);
-                const angle = rng() * TAU;
-                const level = (i * 0.618) % 1.0;
-                const side = i % 2 === 0 ? 1.0 : -1.0;
-                const home = side * Math.pow(0.2 + rng() * 0.8, 0.6) * VIEW_WIDTH * 0.52;
-                const depth = i % 4 === 0 ? 2.7 : -3.2;
-                const tint = 0.82 + rng() * 0.23;
-
-                const posY = 5.7 - 11.6 * level;
-                const sz = size * smoothstep(0.0, 0.03, level) * smoothstep(1.0, 0.97, level) *
-                           (1.0 - smoothstep(0.2, -0.5, home) * smoothstep(-4.0, -4.7, posY));
-                if (sz <= 0.01) continue;
-
-                const c = Math.cos(angle), sn = Math.sin(angle);
-                const rot = (v) => {
-                    const d = dot(axis, v);
-                    const cr = cross(axis, v);
-                    return [
-                        v[0]*c + cr[0]*sn + axis[0]*d*(1-c),
-                        v[1]*c + cr[1]*sn + axis[1]*d*(1-c),
-                        v[2]*c + cr[2]*sn + axis[2]*d*(1-c)
-                    ];
-                };
-
-                for (let r = 0; r < ROWS; r++) {
-                    const s = r / (ROWS - 1);
-                    const w = 0.40 * Math.pow(Math.sin(Math.PI * (0.10 + 0.82 * s)), 0.7);
-                    for (let colI = 0; colI < COLS; colI++) {
-                        const u = -1 + 2 * colI / (COLS - 1);
-                        const p = rot([w * u, 0.16 * u * u + 0.22 * (s - 0.5)**2, s - 0.5]);
-                        const n = norm(rot([0, 1, 0]));
-                        let color = mix(PETAL_BASE, PETAL_PINK, smoothstep(0.0, 0.35, s));
-                        color = mix(color, PETAL_PALE, 0.7 * u * u);
-                        out.push({
-                            px: home + p[0]*sz, py: posY + p[1]*sz, pz: depth + p[2]*sz,
-                            nx: n[0], ny: n[1], nz: n[2],
-                            r: color[0]*tint, g: color[1]*tint, b: color[2]*tint, m: PETAL_M
-                        });
-                    }
-                }
-            }
-            return out;
-        }
-
-        // --- Головний рендер (1-в-1 з Painter + Scene) ---
-        function renderScene() {
-            const dpr = window.devicePixelRatio || 1;
-            const W = window.innerWidth;
-            const H = window.innerHeight;
-            canvas.width = Math.round(W * dpr);
-            canvas.height = Math.round(H * dpr);
+        function buildScene() {
+            dpr = window.devicePixelRatio || 1;
+            W = window.innerWidth; H = window.innerHeight;
+            canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            const k = W / 1080;
-            const fontSize = Math.max(6, Math.round(CHAR_SIZE * k * 1.15));
-            const fontSpec = `bold ${fontSize}px Consolas, "JetBrains Mono", "Courier New", monospace`;
-            ctx.font = fontSpec;
-            const cellW = Math.max(4, Math.round(ctx.measureText("0").width));
-            const cellH = Math.max(5, Math.round(fontSize * LINE_HEIGHT));
-            const cols = Math.ceil(W / cellW);
-            const rows = Math.ceil(H / cellH);
+            charSize = Math.max(5.5, Math.min(8.5, W / 62));
+            ctx.font = `bold ${charSize}px Consolas, "Courier New", monospace`;
+            cellW = Math.max(4, Math.round(ctx.measureText("0").width));
+            cellH = Math.max(5, Math.round(charSize * 0.95));
+            const cols = Math.ceil(W / cellW), rows = Math.ceil(H / cellH);
             const total = cols * rows;
 
-            // 1. Фон + сонячні промені (як в _draw_rays)
-            ctx.fillStyle = `rgb(${BACKGROUND[0]},${BACKGROUND[1]},${BACKGROUND[2]})`;
-            ctx.fillRect(0, 0, W, H);
-            const rayRng = makeRng(SEED + 1);
-            const gW = 54, gH = 96;
-            const rayCanvas = document.createElement('canvas');
-            rayCanvas.width = gW; rayCanvas.height = gH;
-            const rctx = rayCanvas.getContext('2d');
-            const img = rctx.createImageData(gW, gH);
-            for (let y = 0; y < gH; y++) {
-                const ny = (y / gH) * (1920 / 1080);
-                for (let x = 0; x < gW; x++) {
-                    const nx = x / gW;
-                    const angle = Math.atan2(ny + 0.20, nx + 0.25);
-                    const fade = smoothstep(2.0, 0.25, Math.hypot(nx + 0.25, ny + 0.20));
-                    const halo = Math.exp(-(((nx - 0.5)**2) / 0.16 + ((ny - 0.72)**2) / 0.30));
-                    const shafts = 0.5 + 0.28 * Math.sin(angle * 23 - 0.891) + 0.22 * Math.sin(angle * 41 + 0.851);
-                    const beams = Math.max(0, Math.min(1, shafts))**2 * fade;
-                    const glow = RAY_LIGHT * (0.75 * beams + 0.55 * halo);
-                    const grain = rayRng();
-                    const idx = (y * gW + x) * 4;
-                    img.data[idx]   = Math.min(255, Math.max(glow * RAY_COLOR[0], BACKGROUND[0]) + grain);
-                    img.data[idx+1] = Math.min(255, Math.max(glow * RAY_COLOR[1], BACKGROUND[1]) + grain);
-                    img.data[idx+2] = Math.min(255, Math.max(glow * RAY_COLOR[2], BACKGROUND[2]) + grain);
-                    img.data[idx+3] = 255;
+            const rng = makeRng(7), grain = makeRng(9);
+            const pts = [];
+            const add = (pos, nrm, col, m) => pts.push({ px: pos[0], py: pos[1], pz: pos[2], nx: nrm[0], ny: nrm[1], nz: nrm[2], r: col[0], g: col[1], b: col[2], m });
+
+            // Обгортка
+            for (let layer = 0; layer < 2; layer++) {
+                const corners = layer === 0 ? 5 : 7, turn = layer === 0 ? 0.5 : 0.1;
+                for (let a = -Math.PI; a < Math.PI; a += 0.085) {
+                    const side = Math.abs(a) / Math.PI;
+                    const wedge = Math.abs((((a / TAU * corners + turn) % 1) + 1) % 1 * 2 - 1);
+                    const limit = 0.35 + 0.50 * smoothstep(0, 0.55, side) + 0.10 * smoothstep(0.5, 1, side);
+                    for (let s = 0; s <= 1; s += 0.035) {
+                        if (layer === 1 && side > 0.62 && s < 0.80) continue;
+                        const q = s * (limit + 0.12 * wedge * smoothstep(0.05, 0.3, side) - 0.05 * layer);
+                        const fold = Math.sin(a * 9 + 1.4 * layer) + 0.5 * Math.sin(a * 16 + 2.0);
+                        const lip = smoothstep(0.80, 1.0, s) * (1 - smoothstep(0.35, 0.75, side));
+                        let r = 0.30 + 2.35 * Math.pow(Math.max(0, q), 0.80) + 0.10 * layer * smoothstep(0.1, 0.5, q) + 0.14 * lip;
+                        r += 0.055 * fold * smoothstep(0, 0.2, q) * (1 - 0.6 * q);
+                        const y = 5.0 * q - 0.16 * lip * lip;
+                        const tone = 0.66 + 0.16 * fold * (1 - 0.6 * q) + 0.10 * s - 0.35 * Math.exp(-Math.pow(q / 0.07, 2));
+                        let c = mix(PAPER_DARK, PAPER_LIGHT, tone);
+                        c = mix(c, [255, 244, 216], 0.8 * smoothstep(0.975, 0.99, s));
+                        add([KNOT[0]+r*Math.sin(a), KNOT[1]+y, KNOT[2]+r*Math.cos(a)], norm([Math.sin(a), -0.35, Math.cos(a)]), c, 5);
+                    }
                 }
             }
-            rctx.putImageData(img, 0, 0);
-            ctx.drawImage(rayCanvas, 0, 0, W, H);
-
-            // 2. Будуємо геометрію
-            const focal = W * CAMERA_DISTANCE / VIEW_WIDTH;
-            const spacing = 0.97 * cellW / focal * CAMERA_DISTANCE * 1.15;
-            const bouquet = new Bouquet(spacing);
-            const petals = generatePetals();
-
-            const yaw = TURN_ANGLE * Math.PI / 180;
-            const tilt = CAMERA_TILT * Math.PI / 180;
-            const cy = Math.cos(yaw), sy = Math.sin(yaw);
-            const cx = Math.cos(tilt), sx = Math.sin(tilt);
-            const rotate = (x, y, z) => {
-                const x1 = cy*x + sy*z;
-                const z1 = -sy*x + cy*z;
-                return [x1, cx*y - sx*z1, sx*y + cx*z1];
+            for (let a = 0; a < TAU; a += 0.12) {
+                if (Math.cos(a) <= -0.55) continue;
+                for (let s = 0; s <= 1; s += 0.05) {
+                    const fold = Math.sin(a * 7) + 0.5 * Math.sin(a * 12 + 1.0);
+                    const r = (0.30 + 0.72 * Math.sin(Math.PI/2 * Math.pow(s, 0.8))) * (1 + 0.10 * fold * (1 - 0.4 * s));
+                    add([KNOT[0]+r*Math.sin(a), KNOT[1]-1.75*s+0.05*fold*s, KNOT[2]+r*Math.cos(a)], norm([Math.sin(a), -0.4, Math.cos(a)]), mix(PAPER_DARK, PAPER_LIGHT, 0.55+0.26*fold+0.15*s), 5);
+                }
+            }
+            // Бант
+            const front = [0, 0.02, 0.46];
+            for (let a = 0; a < TAU; a += 0.14) for (let h = -1; h <= 1; h += 0.35) {
+                add([KNOT[0]+0.40*Math.sin(a), KNOT[1]+0.13*h, KNOT[2]+0.40*Math.cos(a)], [Math.sin(a), 0, Math.cos(a)], mix(RIBBON_DARK, RIBBON_LIGHT, 0.6+0.3*Math.cos(h*7)), 6);
+            }
+            for (const sign of [-1, 1]) {
+                const loop = [[0,0,0], [sign*1.25, 0.95, 0.20], [sign*1.75, -0.70, 0.34], [0,0,0.10]];
+                const tail = [[0,0,0.05], [sign*0.35, -0.50, 0.42], [sign*0.50, -1.15, 0.75], [sign*1.05, -2.05, 0.80]];
+                for (const [p, wMax] of [[loop, 0.14], [tail, 0.15]]) {
+                    for (let i = 0; i <= 34; i++) {
+                        const t = i / 34, c = bezier(p, t), w = wMax * (0.35 + 0.65 * smoothstep(0, 0.2, t));
+                        for (let v = -1; v <= 1; v += 0.3) {
+                            add([KNOT[0]+front[0]+c[0]+v*w*0.8, KNOT[1]+front[1]+c[1]+v*w*0.3, KNOT[2]+front[2]+c[2]], norm([0.2*sign, 0.3, 0.9]), mix(RIBBON_DARK, RIBBON_LIGHT, 0.55+0.35*Math.sin(9*t+sign)+0.25*Math.abs(v)**4), 6);
+                        }
+                    }
+                }
+            }
+            for (let i = 0; i < 160; i++) {
+                const n = norm([randn(grain), randn(grain), randn(grain)]);
+                add([KNOT[0]+front[0]+n[0]*0.15, KNOT[1]+front[1]+n[1]*0.14, KNOT[2]+front[2]+0.08+n[2]*0.10], n, RIBBON_LIGHT, 6);
+            }
+            // Стебла + 12 тюльпанів
+            const stem = (end, col, m, r) => {
+                const p = [[0,0,0], [end[0]*0.15, end[1]*0.35, end[2]*0.15], [end[0]*0.75, end[1]*0.68, end[2]*0.75], end];
+                for (let i = 0; i <= 26; i++) {
+                    const c = bezier(p, i / 26);
+                    for (let a = 0; a < TAU; a += 1.05) {
+                        const n = [Math.cos(a), 0, Math.sin(a)];
+                        add([KNOT[0]+c[0]+n[0]*r, KNOT[1]+c[1], KNOT[2]+c[2]+n[2]*r], n, col, m);
+                    }
+                }
+                return [KNOT[0]+end[0], KNOT[1]+end[1], KNOT[2]+end[2]];
             };
-
-            const near = new Float32Array(total).fill(Infinity);
-            const rBuf = new Float32Array(total);
-            const gBuf = new Float32Array(total);
-            const bBuf = new Float32Array(total);
-            const cnt = new Uint16Array(total);
-            const mat = new Uint8Array(total);
-
-            const cxScreen = W / 2, cyScreen = H / 2;
-
-            function processPoint(p, isLoose) {
-                const [px, py, pz] = isLoose ? [p.px, p.py, p.pz] : rotate(p.px, p.py, p.pz);
-                const depth = CAMERA_DISTANCE - pz;
-                if (depth <= 1) return;
-                const sc = focal / depth;
-                const sxp = cxScreen + sc * px;
-                const syp = cyScreen - sc * (py - CENTER_HEIGHT);
-                const col = Math.floor(sxp / cellW);
-                const row = Math.floor(syp / cellH);
-                if (col < 0 || col >= cols || row < 0 || row >= rows) return;
-                const idx = row * cols + col;
-                if (depth > near[idx] + 0.045) return;
-
-                let [nx, ny, nz] = isLoose ? [p.nx, p.ny, p.nz] : rotate(p.nx, p.ny, p.nz);
-                const view = norm([-px, -py, CAMERA_DISTANCE - pz]);
-                if (dot([nx, ny, nz], view) < 0) { nx = -nx; ny = -ny; nz = -nz; }
-                const diffuse = Math.max((dot([nx, ny, nz], KEY_LIGHT) + 0.30) / 1.30, 0);
-                const halfV = norm([KEY_LIGHT[0]+view[0], KEY_LIGHT[1]+view[1], KEY_LIGHT[2]+view[2]]);
-                const mirror = Math.max(dot([nx, ny, nz], halfV), 0);
-                const shine = [0, 0.10, 0.08, 0.12, 0.05, 0.08, 0.40, 0.10][p.m];
-                const ambient = [0, 0.50, 0.42, 0.36, 0.66, 0.42, 0.50, 0.60][p.m];
-                const across = px * 0.80 + py * 0.60 - pz * 0.25 + SUN_SHIFT;
-                const sun = smoothstep(-0.35, 0.35, Math.sin(across * 1.55 + 0.9) + 0.45);
-                const through = Math.max(-dot([nx, ny, nz], KEY_LIGHT), 0) * ((p.m === TULIP_M || p.m === PETAL_M || p.m === LEAF_M) ? 1 : 0);
-                const light = (ambient + (1.12 - ambient) * diffuse + TRANSLUCENCY * through) * (1.0 - SUN_SHADOW * (1.0 - sun));
-                const sunTint = mix(SHADE_COLOR, SUN_COLOR, sun);
-                const spec = 255.0 * shine * sun * Math.pow(mirror, 20);
-
-                if (depth < near[idx]) {
-                    near[idx] = depth;
-                    mat[idx] = p.m;
+            for (const [tx, tz] of TULIPS) {
+                const end = [tx, domeHeight(tx, tz) - KNOT[1], tz];
+                const top = stem(end, STEM_COLOR, 2, 0.055);
+                const size = 0.88 + rng() * 0.22, deep = rng() * 0.55;
+                const axis = norm([end[0]*0.18+(rng()-0.5)*0.2, 1.0, end[2]*0.18+(rng()-0.5)*0.2+0.12]);
+                const side = norm(cross([0,0,1], axis)), other = cross(side, axis);
+                const spin = rng() * TAU, cs = Math.cos(spin), sn = Math.sin(spin);
+                const f0 = [cs*side[0]+sn*other[0], cs*side[1]+sn*other[1], cs*side[2]+sn*other[2]];
+                const f2 = [cs*other[0]-sn*side[0], cs*other[1]-sn*side[1], cs*other[2]-sn*side[2]];
+                for (let petal = 0; petal < 6; petal++) {
+                    const outer = petal % 2 === 0, turn = (rng()-0.5)*0.2, tall = 0.93 + rng()*0.13, wave = rng()*TAU;
+                    for (let s = 0; s <= 1; s += 0.048) {
+                        const outline = Math.sin(Math.PI*(0.15+0.62*s))**0.65 * (1 - s**6)**0.55;
+                        for (let u = -1; u <= 1; u += 0.13) {
+                            const angle = TAU*petal/6 + turn + (62*Math.PI/180)*outline*u;
+                            let r = (0.08 + 0.34*Math.sin(Math.PI*s**0.72)) * TULIP_WIDTH * ((outer?1.07:0.90) + 0.06*u - 0.07*u*u);
+                            const h = TULIP_HEIGHT * tall * s * (outer?1.0:1.04);
+                            const lx = r*Math.cos(angle)*size, ly = h*size, lz = r*Math.sin(angle)*size;
+                            const wx = top[0]+lx*f0[0]+ly*axis[0]+lz*f2[0], wy = top[1]+lx*f0[1]+ly*axis[1]+lz*f2[1], wz = top[2]+lx*f0[2]+ly*axis[2]+lz*f2[2];
+                            const border = 0.70 + 0.07*Math.sin(17*s+wave) - 0.30*smoothstep(0.55, 1, s);
+                            const flame = smoothstep(border+0.2, border-0.22, Math.abs(u));
+                            let col = mix(PETAL_PALE, PETAL_PINK, flame*(0.55+0.45*smoothstep(1, 0.6, s)));
+                            col = mix(col, PETAL_DEEP, Math.min(1, 0.72*Math.exp(-((u/(0.48-0.22*s))**2))*smoothstep(0.98, 0.4, s) + deep*0.45*flame));
+                            col = mix(col, PETAL_BASE, 0.85*smoothstep(0.22, 0.02, s));
+                            if (!outer) { const dk = 0.92 - 0.34*smoothstep(0.35, 0.95, Math.abs(u))*smoothstep(0.98, 0.7, s); col = [col[0]*dk, col[1]*dk, col[2]*dk]; }
+                            add([wx, wy, wz], norm([wx-top[0], wy-top[1]-0.3, wz-top[2]]), col, 1);
+                        }
+                    }
                 }
-                rBuf[idx] += p.r * light * sunTint[0] / 255 + spec;
-                gBuf[idx] += p.g * light * sunTint[1] / 255 + spec;
-                bBuf[idx] += p.b * light * sunTint[2] / 255 + spec;
-                cnt[idx]++;
+            }
+            // Листя + гіпсофіла
+            for (let k = 0; k < 20; k++) {
+                const az = TAU*k*0.618, reach = 0.7+rng()*1.05, x = reach*Math.sin(az), z = reach*Math.cos(az)*0.8;
+                const end = [x, domeHeight(x, z)-rng()*0.55-KNOT[1], z];
+                const p = [[0,0,0], [end[0]*0.2, end[1]*0.35, end[2]*0.2], [end[0]*0.6, end[1]*0.75, end[2]*0.6], end];
+                const out = norm([x, 0, z]), side = norm(cross([0,1,0], out));
+                for (let i = 0; i <= 26; i++) {
+                    const t = i/26, c = bezier(p, t), w = 0.21*Math.sin(Math.PI*t**1.5)**0.8;
+                    for (let v = -1; v <= 1; v += 0.35) {
+                        add([KNOT[0]+c[0]+side[0]*w*v, KNOT[1]+c[1], KNOT[2]+c[2]+side[2]*w*v], out, mix(LEAF_DARK, LEAF_LIGHT, 0.2+0.6*t-0.3*Math.exp(-((v/0.16)**2))), 3);
+                    }
+                }
+            }
+            for (let k = 0; k < 32; k++) {
+                const az = TAU*k*0.618, reach = 1.85*Math.sqrt((k+0.5)/32);
+                const x = reach*Math.sin(az)*(Math.cos(az)>0?0.82:1.0), z = reach*Math.cos(az)*(Math.cos(az)>0?0.55:0.85);
+                const tip = stem([x, domeHeight(x, z)+(z<-0.3?0.75+0.35*rng():0.42+0.3*rng())-KNOT[1], z], TWIG_COLOR, 2, 0.014);
+                const col = BLOSSOM_COLORS[Math.floor(rng()*BLOSSOM_COLORS.length)];
+                for (let j = 0; j < 7; j++) {
+                    const bx = tip[0]+(rng()-0.5)*0.45, by = tip[1]+rng()*0.35, bz = tip[2]+(rng()-0.5)*0.45;
+                    for (let d = 0; d < 6; d++) {
+                        const n = norm([randn(grain), randn(grain), randn(grain)]);
+                        add([bx+n[0]*0.04, by+n[1]*0.04, bz+n[2]*0.04], n, col, 4);
+                    }
+                }
             }
 
-            for (let i = 0; i < bouquet.pts.length; i++) processPoint(bouquet.pts[i], false);
-            for (let i = 0; i < petals.length; i++) processPoint(petals[i], true);
+            // Проекція + Z-буфер (один раз!)
+            const yaw = TURN_ANGLE*Math.PI/180, tilt = CAMERA_TILT*Math.PI/180;
+            const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(tilt), sx = Math.sin(tilt);
+            const rot = (x, y, z) => { const x1 = cy*x+sy*z, z1 = -sy*x+cy*z; return [x1, cx*y-sx*z1, sx*y+cx*z1]; };
+            const focal = W * CAMERA_DISTANCE / VIEW_WIDTH;
 
-            // 3. Ambient Occlusion + Outline (1-в-1 з _contact)
-            const filled = new Float32Array(total);
-            const depthClamped = new Float32Array(total);
-            for (let i = 0; i < total; i++) {
-                const ok = Number.isFinite(near[i]) && mat[i] !== PETAL_M;
-                filled[i] = ok ? near[i] : 99.0;
-                depthClamped[i] = Math.min(filled[i], CAMERA_DISTANCE + 3.0);
+            const zBuf = new Float32Array(total).fill(999);
+            const rBuf = new Float32Array(total), gBuf = new Float32Array(total), bBuf = new Float32Array(total);
+            const mBuf = new Uint8Array(total), cBuf = new Uint16Array(total);
+
+            for (let i = 0; i < pts.length; i++) {
+                const p = pts[i], [px, py, pz] = rot(p.px, p.py, p.pz);
+                const depth = CAMERA_DISTANCE - pz; if (depth <= 1) continue;
+                const sc = focal / depth;
+                const col = Math.floor((W/2 + sc*px) / cellW), row = Math.floor((H/2 - sc*(py - CENTER_HEIGHT)) / cellH);
+                if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+                const idx = row * cols + col;
+                if (depth > zBuf[idx] + 0.05) continue;
+
+                const [nx, ny, nz] = rot(p.nx, p.ny, p.nz);
+                const diff = Math.max((dot([nx,ny,nz], KEY_LIGHT)+0.3)/1.3, 0);
+                const amb = [0, 0.50, 0.42, 0.36, 0.66, 0.42, 0.50, 0.60][p.m];
+                const thru = Math.max(-dot([nx,ny,nz], KEY_LIGHT), 0) * (p.m===1||p.m===3?1:0);
+                const light = amb + (1.12 - amb) * diff + TRANSLUCENCY * thru;
+                if (depth < zBuf[idx]) { zBuf[idx] = depth; mBuf[idx] = p.m; rBuf[idx]=0; gBuf[idx]=0; bBuf[idx]=0; cBuf[idx]=0; }
+                rBuf[idx] += p.r*light*SUN_COLOR[0]/255; gBuf[idx] += p.g*light*SUN_COLOR[1]/255; bBuf[idx] += p.b*light*SUN_COLOR[2]/255;
+                cBuf[idx]++;
             }
-            const rad = Math.max(2, Math.round(0.16 / VIEW_WIDTH * cols));
-            let around = boxBlur(depthClamped, cols, rows, rad, 1);
-            around = boxBlur(around, cols, rows, Math.max(1, Math.round(rad * cellW / cellH)), 0);
 
-            // 4. Малюємо ASCII-клітинки
-            ctx.font = fontSpec;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            let letters = 0;
-
+            // Пакуємо у швидкі масиви
+            cellsWrap = []; cellsFlower = [];
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
                     const idx = r * cols + c;
-                    if (cnt[idx] === 0) continue;
-
-                    let contact = 1.0;
-                    if (mat[idx] !== PETAL_M) {
-                        const soft = 1.0 - OCCLUSION * smoothstep(0.02, 0.85, depthClamped[idx] - around[idx]);
-                        const u = r > 0 ? filled[idx - cols] : 99;
-                        const d = r < rows - 1 ? filled[idx + cols] : 99;
-                        const l = c > 0 ? filled[idx - 1] : 99;
-                        const rt = c < cols - 1 ? filled[idx + 1] : 99;
-                        const closest = Math.min(u, d, l, rt);
-                        contact = soft * (1.0 - OUTLINE * smoothstep(0.06, 0.35, filled[idx] - closest));
+                    if (!cBuf[idx]) continue;
+                    let cr = (rBuf[idx]/cBuf[idx])*BRIGHTNESS, cg = (gBuf[idx]/cBuf[idx])*BRIGHTNESS, cb = (bBuf[idx]/cBuf[idx])*BRIGHTNESS;
+                    if (c>0 && r>0 && c<cols-1 && r<rows-1) {
+                        const nearMin = Math.min(zBuf[idx-1], zBuf[idx+1], zBuf[idx-cols], zBuf[idx+cols]);
+                        if (zBuf[idx] - nearMin > 0.25) { const f = 1 - OUTLINE*0.65; cr*=f; cg*=f; cb*=f; }
                     }
-
-                    let cr = (rBuf[idx] / cnt[idx]) * contact * BRIGHTNESS;
-                    let cg = (gBuf[idx] / cnt[idx]) * contact * BRIGHTNESS;
-                    let cb = (bBuf[idx] / cnt[idx]) * contact * BRIGHTNESS;
-                    const mx = Math.max(cr, cg, cb, 255.0);
-                    cr = Math.min(255, cr * 255.0 / mx);
-                    cg = Math.min(255, cg * 255.0 / mx);
-                    cb = Math.min(255, cb * 255.0 / mx);
-
-                    const lum = cr * 0.30 + cg * 0.59 + cb * 0.11;
+                    const mx = Math.max(cr, cg, cb, 255);
+                    cr = Math.min(255, cr*255/mx); cg = Math.min(255, cg*255/mx); cb = Math.min(255, cb*255/mx);
+                    const lum = cr*0.3 + cg*0.59 + cb*0.11;
                     if (lum < 6) continue;
-
-                    const lvl = (lum > 52 ? 1 : 0) + (lum > 118 ? 1 : 0);
-                    const tok = TOKENS[mat[idx]][lvl];
-                    const ch = tok[(c + 5 * r) % tok.length];
-
-                    // Фон клітинки (CELL_FILL) для щільного 3D-вигляду
-                    ctx.fillStyle = `rgb(${(cr * CELL_FILL)|0},${(cg * CELL_FILL)|0},${(cb * CELL_FILL)|0})`;
-                    ctx.fillRect(c * cellW, r * cellH, cellW, cellH);
-
-                    ctx.fillStyle = `rgb(${cr|0},${cg|0},${cb|0})`;
-                    ctx.fillText(ch, c * cellW, r * cellH + cellH / 2);
-                    letters++;
+                    const lvl = (lum>52?1:0) + (lum>118?1:0);
+                    const tok = TOKENS[mBuf[idx]][lvl];
+                    const item = {
+                        x: c * cellW, y: r * cellH, ch: tok[(c + 5*r) % tok.length],
+                        bg: `rgb(${(cr*CELL_FILL)|0},${(cg*CELL_FILL)|0},${(cb*CELL_FILL)|0})`,
+                        fg: `rgb(${cr|0},${cg|0},${cb|0})`,
+                        delay: (r / rows) * 0.75 + rng() * 0.15,
+                        sy: -60 - rng() * 140, sx: (rng() - 0.5) * 120
+                    };
+                    if (mBuf[idx] === 5 || mBuf[idx] === 6) cellsWrap.push(item);
+                    else cellsFlower.push(item);
                 }
             }
 
-            // 5. Пилинки (_draw_dust)
-            const dFont = Math.max(8, Math.round(DUST_SIZE * k));
-            ctx.font = `${dFont}px Consolas, monospace`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            const dGlyphs = ['.', '+', '*'];
-            for (let i = 0; i < DUST_COUNT; i++) {
-                const dx = rayRng(), dy = rayRng(), shade = rayRng(), glow = rayRng();
-                const px = dx * W, py = dy * H;
-                const row = Math.floor(py / cellH), col = Math.floor(px / cellW);
-                if (row < 0 || row >= rows || col < 0 || col >= cols || mat[row * cols + col]) continue;
-                const shine = (0.5 + 0.5 * Math.sin(TAU * shade))**2 * Math.sin(Math.PI * dy);
-                ctx.fillStyle = `rgba(${DUST_COLOR[0]},${DUST_COLOR[1]},${DUST_COLOR[2]},${shine})`;
-                ctx.fillText(dGlyphs[Math.floor(glow * 3)], px, py);
-            }
-
-            // 6. Оригінальний HUD (_draw_hud)
-            const bloom = bouquet.openValues.reduce((a, b) => a + b, 0) / bouquet.openValues.length;
-            const hudSize = Math.max(11, Math.round(HUD_SIZE * k));
-            const margin = Math.round(HUD_MARGIN * k);
-            const lineH = Math.round(hudSize * 1.25);
-            ctx.font = `${hudSize}px Consolas, monospace`;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            const lines = [
-                [USERNAME, HUD_COLOR],
-                [`tulips ${TULIPS.length}   bloom ${Math.round(bloom * 100)}%`, HUD_DIM],
-                [`letters ${letters.toLocaleString()}`, HUD_DIM]
-            ];
-            const topY = H - margin - lineH * lines.length;
-            for (let i = 0; i < lines.length; i++) {
-                ctx.fillStyle = lines[i][1];
-                ctx.fillText(lines[i][0], margin, topY + i * lineH);
-            }
+            dust = Array.from({ length: 55 }, () => ({
+                x: rng() * W, y: rng() * H, vy: -0.25 - rng() * 0.5,
+                phase: rng() * TAU, ch: ['.', '+', '*'][Math.floor(rng() * 3)]
+            }));
         }
 
-        renderScene();
-        window.addEventListener('resize', () => {
-            clearTimeout(window._rt);
-            window._rt = setTimeout(renderScene, 150);
+        function animate() {
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(0, 0, W, H);
+
+            // Слабке рожеве серцебиття фону
+            const beat = Math.pow(Math.sin(time * 2.2), 2);
+            const alpha = animProgress >= 1 ? (0.07 + beat * 0.15) : 0.04;
+            const grad = ctx.createRadialGradient(W/2, H*0.46, 10, W/2, H*0.46, W*0.9);
+            grad.addColorStop(0, `rgba(255, 70, 150, ${alpha})`);
+            grad.addColorStop(0.6, `rgba(180, 30, 100, ${alpha*0.35})`);
+            grad.addColorStop(1, 'rgba(5, 5, 5, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            if (animProgress < 1) animProgress = Math.min(1, animProgress + 0.012);
+
+            const breatheY = animProgress >= 1 ? Math.sin(time * 1.8) * 3 : 0;
+            ctx.font = `bold ${charSize}px Consolas, "Courier New", monospace`;
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+
+            // 1. Обгортка (завжди на місці)
+            for (let i = 0; i < cellsWrap.length; i++) {
+                const it = cellsWrap[i];
+                ctx.fillStyle = it.bg;
+                ctx.fillRect(it.x, it.y + breatheY, cellW, cellH);
+                ctx.fillStyle = it.fg;
+                ctx.fillText(it.ch, it.x, it.y + breatheY + cellH/2);
+            }
+
+            // 2. Квіти (плавно злітаються в обгортку)
+            for (let i = 0; i < cellsFlower.length; i++) {
+                const it = cellsFlower[i];
+                const p = Math.max(0, Math.min(1, (animProgress - it.delay * 0.6) / 0.4));
+                if (p <= 0) continue;
+                const e = 1 - Math.pow(1 - p, 3);
+                const x = it.x + it.sx * (1 - e);
+                const y = it.y + it.sy * (1 - e) + breatheY;
+                ctx.fillStyle = it.bg;
+                ctx.fillRect(x, y, cellW, cellH);
+                ctx.fillStyle = it.fg;
+                ctx.fillText(it.ch, x, y + cellH/2);
+            }
+
+            // 3. Золоті пилинки летять вверх
+            ctx.font = '12px Consolas, monospace';
+            for (let i = 0; i < dust.length; i++) {
+                const d = dust[i];
+                d.y += d.vy;
+                if (d.y < -10) { d.y = H + 10; d.x = Math.random() * W; }
+                const a = 0.25 + 0.65 * Math.abs(Math.sin(time * 2 + d.phase));
+                ctx.fillStyle = `rgba(${DUST_COLOR[0]},${DUST_COLOR[1]},${DUST_COLOR[2]},${a})`;
+                ctx.fillText(d.ch, d.x, d.y);
+            }
+
+            // 4. HUD
+            ctx.font = '11px Consolas, monospace';
+            ctx.fillStyle = 'rgb(190,190,190)';
+            ctx.fillText('diamondart.dev', 18, H - 52);
+            ctx.fillStyle = 'rgb(130,130,130)';
+            ctx.fillText(`tulips 12   bloom ${Math.round(animProgress * 100)}%`, 18, H - 36);
+            ctx.fillText(`letters ${(cellsWrap.length + cellsFlower.length).toLocaleString()}`, 18, H - 20);
+
+            time += 0.03;
+            requestAnimationFrame(animate);
+        }
+
+        buildScene();
+        requestAnimationFrame(animate);
+        window.addEventListener('resize', buildScene);
+        canvas.addEventListener('pointerdown', () => {
+            animProgress = 0;
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
         });
     </script>
 </body>
