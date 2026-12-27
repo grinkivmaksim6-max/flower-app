@@ -1,0 +1,12 @@
+from aiogram import F, types
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+
+@dp.message(F.text == ".flw")
+async def send_flower_btn(message: types.Message):
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="🌸 Открыть цветок",
+            web_app=WebAppInfo(url="https://ТВОЯ_ССЫЛКА_НА_INDEX.HTML")
+        )]
+    ])
+    await message.answer("Держи, епта:", reply_markup=kb)
