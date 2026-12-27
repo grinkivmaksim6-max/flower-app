@@ -3,33 +3,39 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>3D ASCII Букет 🌷</title>
+    <title>3D ASCII Tulip Bouquet 🌷</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            background-color: #020103;
+            background-color: #050505;
             overflow: hidden;
             height: 100vh;
             width: 100vw;
             user-select: none;
-            font-family: 'Courier New', monospace;
+            font-family: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
         }
         canvas { display: block; width: 100%; height: 100%; }
-        .stats {
+        .hud {
             position: absolute;
-            bottom: 16px;
-            left: 16px;
-            color: rgba(255, 220, 235, 0.55);
-            font-size: 10px;
-            line-height: 1.4;
+            bottom: 24px;
+            left: 20px;
+            color: rgba(190, 190, 190, 0.85);
+            font-size: 11px;
+            line-height: 1.45;
             pointer-events: none;
+            text-shadow: 0 0 6px rgba(0,0,0,0.8);
         }
+        .hud .dim { color: rgba(130, 130, 130, 0.85); }
     </style>
 </head>
 <body>
     <canvas id="canvas"></canvas>
-    <div class="stats" id="stats">tulips 12  bloom 0%<br>letters 0</div>
+    <div class="hud" id="hud">
+        <div>diamondart.dev</div>
+        <div class="dim" id="hud-stats">tulips 12 &nbsp; bloom 0%</div>
+        <div class="dim" id="hud-letters">letters 0</div>
+    </div>
 
     <script>
         const tg = window.Telegram.WebApp;
@@ -38,13 +44,8 @@
 
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
-        const statsEl = document.getElementById('stats');
-
-        const off = document.createElement('canvas');
-        const octx = off.getContext('2d');
-        const OW = 340, OH = 430;
-        off.width = OW;
-        off.height = OH;
+        const statsEl = document.getElementById('hud-stats');
+        const lettersEl = document.getElementById('hud-letters');
 
         let width, height, dpr;
         function resize() {
@@ -58,362 +59,381 @@
         window.addEventListener('resize', resize);
         resize();
 
-        const chars = " .,:;-=+*#%@";
+        // --- Константи з tulip_bouquet.py ---
+        const TULIPS = [
+            [0.05, -1.05], [-1.00, -0.85], [0.98, -0.72], [-1.60, -0.15],
+            [1.55, -0.15], [-0.52, -0.20], [0.55, -0.15], [-1.12, 0.62],
+            [1.08, 0.66], [0.08, 0.62], [-0.45, 1.25], [0.62, 1.30]
+        ];
+        const TULIP_HEIGHT = 1.24, TULIP_WIDTH = 1.16;
+        const TURN_ANGLE = -22.77, CAMERA_TILT = 20.0, CAMERA_DISTANCE = 17.0;
+        const VIEW_WIDTH = 5.7, CENTER_HEIGHT = -0.55;
+        const KNOT = [0.0, -2.30, 0.0];
+        const BRIGHTNESS = 1.55, OUTLINE = 0.52, TRANSLUCENCY = 0.42;
 
-        // 12 об'ємних тюльпанів (як на референсі)
-        const tulips = [
-            { tx: -46, ty: -146, tilt: -0.26, s: 0.94, d: 0.00 },
-            { tx: 10,  ty: -158, tilt: 0.06,  s: 0.96, d: 0.05 },
-            { tx: 70,  ty: -134, tilt: 0.36,  s: 0.98, d: 0.10 },
-            { tx: -90, ty: -112, tilt: -0.44, s: 0.96, d: 0.15 },
-            { tx: -22, ty: -118, tilt: -0.10, s: 1.04, d: 0.20 },
-            { tx: 38,  ty: -110, tilt: 0.22,  s: 1.06, d: 0.25 },
-            { tx: 90,  ty: -90,  tilt: 0.42,  s: 1.02, d: 0.30 },
-            { tx: -68, ty: -82,  tilt: -0.32, s: 1.04, d: 0.35 },
-            { tx: -4,  ty: -78,  tilt: -0.04, s: 1.10, d: 0.40 },
-            { tx: 56,  ty: -74,  tilt: 0.26,  s: 1.10, d: 0.45 },
-            { tx: -44, ty: -48,  tilt: -0.18, s: 1.14, d: 0.50 },
-            { tx: 18,  ty: -44,  tilt: 0.14,  s: 1.12, d: 0.55 }
+        const PETAL_PINK = [246, 112, 146], PETAL_DEEP = [206, 30, 86], PETAL_PALE = [255, 230, 226];
+        const PETAL_BASE = [244, 226, 170];
+        const STEM_COLOR = [112, 150, 70];
+        const LEAF_LIGHT = [116, 160, 66], LEAF_DARK = [22, 56, 26];
+        const TWIG_COLOR = [116, 136, 60];
+        const BLOSSOM_COLORS = [[255, 246, 224], [255, 246, 224], [236, 150, 168], [188, 196, 134]];
+        const PAPER_LIGHT = [250, 228, 196], PAPER_DARK = [150, 108, 76];
+        const RIBBON_LIGHT = [255, 176, 180], RIBBON_DARK = [176, 78, 92];
+        const SUN_COLOR = [255, 232, 198], SHADE_COLOR = [228, 184, 170];
+        const KEY_LIGHT = norm([-0.62, 0.55, 0.56]);
+
+        const TOKENS = [
+            [" ", " ", " "],
+            ["(;)", "tulip()", "tulip{}bloom()"],
+            ["|;", "stem|", "stem()"],
+            [";,", "leaf;", "leaf()"],
+            ["*", "*o", "@*"],
+            [":;", "wrap=", "paper[]="],
+            ["=-", "bow()", "ribbon[]"],
+            ["~", "petal", "petal"]
         ];
 
-        const gypsophila = Array.from({ length: 65 }, () => ({
-            x: (Math.random() - 0.5) * 145,
-            y: -148 + Math.random() * 98,
-            r: 1.5 + Math.random() * 2.2
-        }));
-
-        function draw3DTulip(x, y, tilt, s, showStem, bloom) {
-            octx.save();
-            if (showStem) {
-                const sg = octx.createLinearGradient(x, y, 0, 92);
-                sg.addColorStop(0, '#5ea152');
-                sg.addColorStop(0.5, '#2b5e25');
-                sg.addColorStop(1, '#0d1f0b');
-                octx.strokeStyle = sg;
-                octx.lineWidth = 6.5;
-                octx.lineCap = 'round';
-                octx.beginPath();
-                octx.moveTo(x, y + 10);
-                octx.quadraticCurveTo(x * 0.55, y + 76, 0, 92);
-                octx.stroke();
-
-                octx.strokeStyle = 'rgba(155, 225, 135, 0.4)';
-                octx.lineWidth = 1.5;
-                octx.stroke();
-            }
-
-            octx.translate(x, y);
-            octx.rotate(tilt);
-            octx.scale(s, s);
-
-            // Глибока тінь під кожним бутоном для 3D-ефекту
-            octx.shadowColor = 'rgba(0,0,0,0.95)';
-            octx.shadowBlur = 14;
-
-            const spread = bloom * 0.38;
-
-            // Внутрішня темна чашечка при розкритті
-            if (bloom > 0.08) {
-                octx.save();
-                octx.globalAlpha = bloom;
-                const cg = octx.createRadialGradient(0, -14, 1, 0, -14, 15);
-                cg.addColorStop(0, '#ffecb3');
-                cg.addColorStop(0.45, '#b84266');
-                cg.addColorStop(1, '#26040e');
-                octx.fillStyle = cg;
-                octx.beginPath();
-                octx.ellipse(0, -10, 10 * bloom + 4, 15, 0, 0, Math.PI * 2);
-                octx.fill();
-                octx.restore();
-            }
-
-            // Ліва пелюстка (жорсткий темний контур + світлий край)
-            octx.save();
-            octx.translate(-2, 20);
-            octx.rotate(-spread);
-            let g1 = octx.createLinearGradient(-26, -50, 2, 2);
-            g1.addColorStop(0, '#fff2f7');
-            g1.addColorStop(0.28, '#f08aa8');
-            g1.addColorStop(0.7, '#ba3a5e');
-            g1.addColorStop(1, '#3b0918');
-            octx.fillStyle = g1;
-            octx.strokeStyle = '#170208';
-            octx.lineWidth = 2.6;
-            octx.beginPath();
-            octx.moveTo(0, 2);
-            octx.bezierCurveTo(-28, -4, -34, -40, -10, -54);
-            octx.quadraticCurveTo(0, -32, 0, 2);
-            octx.fill();
-            octx.stroke();
-            octx.restore();
-
-            // Права пелюстка
-            octx.save();
-            octx.translate(2, 20);
-            octx.rotate(spread);
-            let g2 = octx.createLinearGradient(26, -50, -2, 2);
-            g2.addColorStop(0, '#fff2f7');
-            g2.addColorStop(0.28, '#eb809f');
-            g2.addColorStop(0.7, '#b03356');
-            g2.addColorStop(1, '#330714');
-            octx.fillStyle = g2;
-            octx.strokeStyle = '#170208';
-            octx.lineWidth = 2.6;
-            octx.beginPath();
-            octx.moveTo(0, 2);
-            octx.bezierCurveTo(28, -4, 34, -40, 10, -54);
-            octx.quadraticCurveTo(0, -32, 0, 2);
-            octx.fill();
-            octx.stroke();
-            octx.restore();
-
-            // Передня центральна пелюстка
-            let g3 = octx.createLinearGradient(0, -38, 0, 24);
-            g3.addColorStop(0, '#ffffff');
-            g3.addColorStop(0.24, '#ffb3ca');
-            g3.addColorStop(0.65, '#d1436c');
-            g3.addColorStop(1, '#4d0d20');
-            octx.fillStyle = g3;
-            octx.strokeStyle = '#170208';
-            octx.lineWidth = 2.6;
-            octx.beginPath();
-            octx.moveTo(0, 24);
-            octx.bezierCurveTo(-22 - bloom * 4, 14, -18 - bloom * 5, -24 + bloom * 4, 0, -36 + bloom * 7);
-            octx.bezierCurveTo(18 + bloom * 5, -24 + bloom * 4, 22 + bloom * 4, 14, 0, 24);
-            octx.fill();
-            octx.stroke();
-
-            // Блік на верхньому краю
-            octx.strokeStyle = 'rgba(255, 250, 253, 0.92)';
-            octx.lineWidth = 1.6;
-            octx.beginPath();
-            octx.arc(0, -22 + bloom * 6, 12, Math.PI * 1.15, Math.PI * 1.85);
-            octx.stroke();
-
-            octx.restore();
+        // --- Математичні утиліти ---
+        let seed = 7;
+        function rand() {
+            let t = seed += 0x6D2B79F5;
+            t = Math.imul(t ^ t >>> 15, t | 1);
+            t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        }
+        function norm(v) {
+            const l = Math.hypot(v[0], v[1], v[2]) || 1e-9;
+            return [v[0]/l, v[1]/l, v[2]/l];
+        }
+        function cross(a, b) {
+            return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+        }
+        function dot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+        function mix(a, b, t) {
+            t = Math.max(0, Math.min(1, t));
+            return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+        }
+        function smoothstep(lo, hi, x) {
+            x = Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
+            return x * x * (3 - 2 * x);
+        }
+        function domeHeight(x, z) { return 1.55 - 0.24 * x * x - 0.62 * z; }
+        function bezier(p, t) {
+            const u = 1 - t;
+            return [
+                u*u*u*p[0][0] + 3*t*u*u*p[1][0] + 3*t*t*u*p[2][0] + t*t*t*p[3][0],
+                u*u*u*p[0][1] + 3*t*u*u*p[1][1] + 3*t*t*u*p[2][1] + t*t*t*p[3][1],
+                u*u*u*p[0][2] + 3*t*u*u*p[1][2] + 3*t*t*u*p[2][2] + t*t*t*p[3][2]
+            ];
         }
 
-        function renderTemplate(assemble, bloom) {
-            octx.clearRect(0, 0, OW, OH);
-            octx.save();
-            octx.translate(OW / 2, OH / 2 + 28);
-
-            // Задній шар крафтової обгортки
-            let gb = octx.createLinearGradient(-136, -138, 136, 120);
-            gb.addColorStop(0, '#cbb793');
-            gb.addColorStop(0.5, '#917750');
-            gb.addColorStop(1, '#362815');
-            octx.fillStyle = gb;
-            octx.strokeStyle = '#140d05';
-            octx.lineWidth = 2.8;
-            octx.beginPath();
-            octx.moveTo(0, 94);
-            octx.lineTo(-134, -118);
-            octx.lineTo(-56, -144);
-            octx.lineTo(56, -144);
-            octx.lineTo(134, -118);
-            octx.closePath();
-            octx.fill();
-            octx.stroke();
-
-            // Гіпсофіла
-            for (const g of gypsophila) {
-                octx.fillStyle = `rgba(255, 244, 225, ${Math.min(1, assemble * 1.5)})`;
-                octx.beginPath();
-                octx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
-                octx.fill();
-            }
-
-            // 12 детальних тюльпанів
-            for (let i = 0; i < tulips.length; i++) {
-                const t = tulips[i];
-                let p = Math.max(0, Math.min(1, (assemble - t.d * 0.7) / 0.3));
-                if (p <= 0) continue;
-                const e = 1 - Math.pow(1 - p, 3);
-                const x = t.tx * e + (i % 2 === 0 ? -1 : 1) * 145 * (1 - e);
-                const y = t.ty * e - 165 * (1 - e);
-                draw3DTulip(x, y, t.tilt * e, t.s, e > 0.35, bloom);
-            }
-
-            // Передні складки обгортки з глибокими чорними заломами
-            let gl = octx.createLinearGradient(-126, -46, 20, 120);
-            gl.addColorStop(0, '#e8d6b5');
-            gl.addColorStop(0.55, '#a88a5e');
-            gl.addColorStop(1, '#3b2b16');
-            octx.fillStyle = gl;
-            octx.strokeStyle = '#140d05';
-            octx.lineWidth = 3;
-            octx.beginPath();
-            octx.moveTo(0, 98);
-            octx.lineTo(-126, -46);
-            octx.lineTo(-68, -22);
-            octx.lineTo(22, 88);
-            octx.closePath();
-            octx.fill();
-            octx.stroke();
-
-            let gr = octx.createLinearGradient(126, -46, -20, 120);
-            gr.addColorStop(0, '#dfc9a2');
-            gr.addColorStop(0.55, '#997c52');
-            gr.addColorStop(1, '#332512');
-            octx.fillStyle = gr;
-            octx.beginPath();
-            octx.moveTo(0, 98);
-            octx.lineTo(126, -46);
-            octx.lineTo(68, -22);
-            octx.lineTo(-22, 88);
-            octx.closePath();
-            octx.fill();
-            octx.stroke();
-
-            // Нижня "спідничка"
-            let gd = octx.createLinearGradient(-48, 92, 48, 176);
-            gd.addColorStop(0, '#634c2d');
-            gd.addColorStop(0.5, '#ebd9b7');
-            gd.addColorStop(1, '#3b2b16');
-            octx.fillStyle = gd;
-            octx.beginPath();
-            octx.moveTo(-16, 90);
-            octx.lineTo(-48, 170);
-            octx.quadraticCurveTo(0, 188, 48, 170);
-            octx.lineTo(16, 90);
-            octx.closePath();
-            octx.fill();
-            octx.stroke();
-
-            // Об'ємний бантик
-            let grb = octx.createLinearGradient(-52, 60, 52, 165);
-            grb.addColorStop(0, '#ffdae5');
-            grb.addColorStop(0.5, '#e899b0');
-            grb.addColorStop(1, '#8c3b53');
-            octx.fillStyle = grb;
-            octx.strokeStyle = '#330f1a';
-            octx.lineWidth = 2.2;
-
-            octx.beginPath();
-            octx.moveTo(0, 94);
-            octx.bezierCurveTo(-56, 56, -58, 114, 0, 100);
-            octx.fill();
-            octx.stroke();
-
-            octx.beginPath();
-            octx.moveTo(0, 94);
-            octx.bezierCurveTo(56, 56, 58, 114, 0, 100);
-            octx.fill();
-            octx.stroke();
-
-            octx.beginPath();
-            octx.moveTo(-4, 98);
-            octx.quadraticCurveTo(-24, 140, -36, 175);
-            octx.lineTo(-18, 169);
-            octx.quadraticCurveTo(-10, 134, 0, 100);
-            octx.fill();
-            octx.stroke();
-
-            octx.beginPath();
-            octx.moveTo(4, 98);
-            octx.quadraticCurveTo(24, 140, 36, 175);
-            octx.lineTo(18, 169);
-            octx.quadraticCurveTo(10, 134, 0, 100);
-            octx.fill();
-            octx.stroke();
-
-            octx.fillStyle = '#f7aec4';
-            octx.beginPath();
-            octx.arc(0, 96, 8.5, 0, Math.PI * 2);
-            octx.fill();
-            octx.stroke();
-
-            octx.restore();
+        // --- Масив усіх 3D-точок сцени ---
+        const pts = []; // { x, y, z, nx, ny, nz, r, g, b, m }
+        function addPt(pos, nrm, col, m) {
+            pts.push({
+                x: pos[0], y: pos[1], z: pos[2],
+                nx: nrm[0], ny: nrm[1], nz: nrm[2],
+                r: col[0], g: col[1], b: col[2], m
+            });
         }
 
-        let time = 0;
-        let assemble = 0;
-        let bloom = 0;
-        const sparkles = Array.from({ length: 42 }, () => ({
-            x: (Math.random() - 0.5) * 340,
-            y: (Math.random() - 0.5) * 420,
-            vy: -0.35 - Math.random() * 0.45,
-            phase: Math.random() * Math.PI * 2
-        }));
-
-        function draw() {
-            ctx.fillStyle = '#020103';
-            ctx.fillRect(0, 0, width, height);
-
-            const cx = width / 2;
-            const cy = height / 2;
-            const scale = Math.min(width / OW, height / OH) * 0.94;
-
-            if (assemble < 1) {
-                assemble = Math.min(1, assemble + 0.0085);
-            } else if (bloom < 1) {
-                bloom = Math.min(1, bloom + 0.012);
-            }
-
-            // Слабке рожеве серцебиття фону
-            const beat = Math.pow(Math.sin(time * 2.2), 2);
-            const bgAlpha = assemble >= 1 ? (0.05 + beat * 0.13) : 0.03;
-            const bgGrad = ctx.createRadialGradient(cx, cy - 20 * scale, 10, cx, cy - 20 * scale, 250 * scale);
-            bgGrad.addColorStop(0, `rgba(255, 70, 150, ${bgAlpha})`);
-            bgGrad.addColorStop(1, 'rgba(2, 1, 3, 0)');
-            ctx.fillStyle = bgGrad;
-            ctx.fillRect(0, 0, width, height);
-
-            renderTemplate(assemble, bloom);
-            const imgData = octx.getImageData(0, 0, OW, OH).data;
-
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.scale(scale, scale);
-
-            // Максимально щільна ASCII-сітка (step = 2.5)
-            const step = 2.5;
-            ctx.font = 'bold 3.6px "Courier New", monospace';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-
-            let count = 0;
-            for (let y = 0; y < OH; y += step) {
-                for (let x = 0; x < OW; x += step) {
-                    const idx = (Math.floor(y) * OW + Math.floor(x)) * 4;
-                    const a = imgData[idx + 3];
-                    if (a > 40) {
-                        const r = imgData[idx];
-                        const g = imgData[idx + 1];
-                        const b = imgData[idx + 2];
-                        const bright = (r + g + b) / 765;
-                        const ch = chars[Math.floor(bright * (chars.length - 1))];
-                        ctx.fillStyle = `rgb(${r},${g},${b})`;
-                        ctx.fillText(ch, x - OW / 2, y - OH / 2);
-                        count++;
+        function buildPaper() {
+            const aStep = 0.09, sStep = 0.032;
+            for (let layer = 0; layer < 2; layer++) {
+                const corners = layer === 0 ? 5 : 7;
+                const turn = layer === 0 ? 0.5 : 0.1;
+                for (let a = -Math.PI; a < Math.PI; a += aStep) {
+                    const side = Math.abs(a) / Math.PI;
+                    const wedge = Math.abs((((a / (Math.PI*2) * corners + turn) % 1) + 1) % 1 * 2 - 1);
+                    const limit = 0.35 + 0.50 * smoothstep(0, 0.55, side) + 0.10 * smoothstep(0.5, 1, side);
+                    for (let s = 0; s <= 1; s += sStep) {
+                        if (layer === 1 && side > 0.62 && s < 0.80) continue;
+                        const q = s * (limit + 0.12 * wedge * smoothstep(0.05, 0.3, side) - 0.05 * layer);
+                        const fold = Math.sin(a * 9 + 1.4 * layer) + 0.5 * Math.sin(a * 16 + 2.0);
+                        const lip = smoothstep(0.80, 1.0, s) * (1 - smoothstep(0.35, 0.75, side));
+                        let r = 0.30 + 2.35 * Math.pow(q, 0.80) + 0.10 * layer * smoothstep(0.1, 0.5, q) + 0.14 * lip;
+                        r += 0.055 * fold * smoothstep(0, 0.2, q) * (1 - 0.6 * q);
+                        const y = 5.0 * q - 0.16 * lip * lip;
+                        const tone = 0.66 + 0.16 * fold * (1 - 0.6 * q) + 0.10 * s - 0.35 * Math.exp(-Math.pow(q / 0.07, 2));
+                        let col = mix(PAPER_DARK, PAPER_LIGHT, tone);
+                        col = mix(col, [255, 244, 216], 0.8 * smoothstep(0.975, 0.99, s));
+                        addPt([KNOT[0] + r * Math.sin(a), KNOT[1] + y, KNOT[2] + r * Math.cos(a)],
+                              norm([Math.sin(a), -0.35, Math.cos(a)]), col, 5);
                     }
                 }
             }
-            ctx.restore();
-
-            statsEl.innerHTML = `tulips 12  bloom ${Math.round(bloom * 100)}%<br>letters ${count.toLocaleString()}`;
-
-            ctx.font = 'bold 8px "Courier New", monospace';
-            for (const sp of sparkles) {
-                sp.y += sp.vy;
-                if (sp.y < -220) sp.y = 220;
-                const al = 0.25 + 0.6 * Math.abs(Math.sin(time * 2 + sp.phase));
-                ctx.fillStyle = `rgba(255, 165, 205, ${al})`;
-                ctx.fillText('*', cx + sp.x * scale, cy + sp.y * scale);
+            // Нижня спідничка
+            for (let a = 0; a < Math.PI*2; a += 0.12) {
+                if (Math.cos(a) <= -0.55) continue;
+                for (let s = 0; s <= 1; s += 0.05) {
+                    const fold = Math.sin(a * 7) + 0.5 * Math.sin(a * 12 + 1.0);
+                    const r = (0.30 + 0.72 * Math.sin(Math.PI/2 * Math.pow(s, 0.8))) * (1 + 0.10 * fold * (1 - 0.4 * s));
+                    const col = mix(PAPER_DARK, PAPER_LIGHT, 0.55 + 0.26 * fold + 0.15 * s);
+                    addPt([KNOT[0] + r * Math.sin(a), KNOT[1] - 1.75 * s + 0.05 * fold * s, KNOT[2] + r * Math.cos(a)],
+                          norm([Math.sin(a), -0.4, Math.cos(a)]), col, 5);
+                }
             }
-
-            time += 0.02;
-            requestAnimationFrame(draw);
         }
 
-        canvas.addEventListener('pointerdown', () => {
-            assemble = 0;
-            bloom = 0;
-            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
-        });
+        function buildRibbon() {
+            const front = [0.0, 0.02, 0.46];
+            for (let a = 0; a < Math.PI*2; a += 0.14) {
+                for (let h = -1; h <= 1; h += 0.32) {
+                    const col = mix(RIBBON_DARK, RIBBON_LIGHT, 0.6 + 0.3 * Math.cos(h * 7));
+                    addPt([KNOT[0] + 0.40 * Math.sin(a), KNOT[1] + 0.13 * h, KNOT[2] + 0.40 * Math.cos(a)],
+                          [Math.sin(a), 0, Math.cos(a)], col, 6);
+                }
+            }
+            for (const sign of [-1, 1]) {
+                const loop = [[0,0,0], [sign*1.25, 0.95, 0.20], [sign*1.75, -0.70, 0.34], [0,0,0.10]];
+                const tail = [[0,0,0.05], [sign*0.35, -0.50, 0.42], [sign*0.50, -1.15, 0.75], [sign*1.05, -2.05, 0.80]];
+                for (const [p, wMax] of [[loop, 0.14], [tail, 0.15]]) {
+                    for (let i = 0; i <= 36; i++) {
+                        const t = i / 36;
+                        const c = bezier(p, t);
+                        const w = wMax * (0.35 + 0.65 * smoothstep(0, 0.2, t));
+                        for (let v = -1; v <= 1; v += 0.28) {
+                            const col = mix(RIBBON_DARK, RIBBON_LIGHT, 0.55 + 0.35 * Math.sin(9*t + sign) + 0.25 * Math.pow(Math.abs(v), 4));
+                            addPt([KNOT[0] + front[0] + c[0] + v*w*0.8, KNOT[1] + front[1] + c[1] + v*w*0.3, KNOT[2] + front[2] + c[2]],
+                                  norm([0.2*sign, 0.3, 0.9]), col, 6);
+                        }
+                    }
+                }
+            }
+            for (let i = 0; i < 160; i++) {
+                const n = norm([rand()-0.5, rand()-0.5, rand()-0.5]);
+                addPt([KNOT[0]+front[0]+n[0]*0.15, KNOT[1]+front[1]+n[1]*0.14, KNOT[2]+front[2]+0.08+n[2]*0.10], n, RIBBON_LIGHT, 6);
+            }
+        }
 
-        draw();
+        function buildStem(end, col, m, r) {
+            const p = [[0,0,0], [end[0]*0.15, end[1]*0.35, end[2]*0.15], [end[0]*0.75, end[1]*0.68, end[2]*0.75], end];
+            for (let i = 0; i <= 26; i++) {
+                const c = bezier(p, i / 26);
+                for (let a = 0; a < Math.PI*2; a += 1.05) {
+                    const n = [Math.cos(a), 0, Math.sin(a)];
+                    addPt([KNOT[0]+c[0]+n[0]*r, KNOT[1]+c[1], KNOT[2]+c[2]+n[2]*r], n, col, m);
+                }
+            }
+            return [KNOT[0]+end[0], KNOT[1]+end[1], KNOT[2]+end[2]];
+        }
+
+        function buildTulip(tx, tz) {
+            const end = [tx, domeHeight(tx, tz) - KNOT[1], tz];
+            const top = buildStem(end, STEM_COLOR, 2, 0.055);
+            const size = 0.88 + rand() * 0.22;
+            const deep = rand() * 0.55;
+            const axis = norm([end[0]*0.18 + (rand()-0.5)*0.2, 1.0, end[2]*0.18 + (rand()-0.5)*0.2 + 0.12]);
+            const side = norm(cross([0,0,1], axis));
+            const other = cross(side, axis);
+            const spin = rand() * Math.PI * 2;
+            const cs = Math.cos(spin), sn = Math.sin(spin);
+            const f0 = [cs*side[0]+sn*other[0], cs*side[1]+sn*other[1], cs*side[2]+sn*other[2]];
+            const f2 = [cs*other[0]-sn*side[0], cs*other[1]-sn*side[1], cs*other[2]-sn*side[2]];
+
+            for (let petal = 0; petal < 6; petal++) {
+                const outer = petal % 2 === 0;
+                const turn = (rand()-0.5)*0.2, tall = 0.93 + rand()*0.13, wave = rand()*Math.PI*2;
+                for (let s = 0; s <= 1; s += 0.048) {
+                    const outline = Math.pow(Math.sin(Math.PI*(0.15+0.62*s)), 0.65) * Math.pow(1 - Math.pow(s, 6), 0.55);
+                    for (let u = -1; u <= 1; u += 0.13) {
+                        const angle = (Math.PI*2*petal/6) + turn + (62*Math.PI/180)*outline*u;
+                        const prof = 0.08 + 0.34 * Math.sin(Math.PI * Math.pow(s, 0.72));
+                        let r = prof * TULIP_WIDTH * ((outer ? 1.07 : 0.90) + 0.06*u - 0.07*u*u);
+                        r += 0.02 * Math.exp(-Math.pow(u/0.1, 2)) * Math.sin(Math.PI*s);
+                        const h = TULIP_HEIGHT * tall * s * (outer ? 1.0 : 1.04);
+                        const lx = r * Math.cos(angle) * size, ly = h * size, lz = r * Math.sin(angle) * size;
+                        const wx = top[0] + lx*f0[0] + ly*axis[0] + lz*f2[0];
+                        const wy = top[1] + lx*f0[1] + ly*axis[1] + lz*f2[1];
+                        const wz = top[2] + lx*f0[2] + ly*axis[2] + lz*f2[2];
+                        const n = norm([wx - top[0], wy - top[1] - 0.3, wz - top[2]]);
+
+                        const border = 0.70 + 0.07*Math.sin(17*s+wave) - 0.30*smoothstep(0.55, 1, s);
+                        const flame = smoothstep(border+0.2, border-0.22, Math.abs(u));
+                        let col = mix(PETAL_PALE, PETAL_PINK, flame * (0.55 + 0.45*smoothstep(1, 0.6, s)));
+                        const heart = Math.exp(-Math.pow(u/(0.48-0.22*s), 2)) * smoothstep(0.98, 0.4, s);
+                        col = mix(col, PETAL_DEEP, Math.min(1, 0.72*heart + deep*0.45*flame));
+                        const vein = Math.pow(0.5 + 0.5*Math.cos(u*14*(1-0.2*s)), 3);
+                        col = mix(col, PETAL_DEEP, 0.30*vein*flame);
+                        col = mix(col, PETAL_BASE, 0.85*smoothstep(0.22, 0.02, s));
+                        if (!outer) {
+                            const dark = 0.92 - 0.34*smoothstep(0.35, 0.95, Math.abs(u))*smoothstep(0.98, 0.7, s);
+                            col = [col[0]*dark, col[1]*dark, col[2]*dark];
+                        }
+                        addPt([wx, wy, wz], n, col, 1);
+                    }
+                }
+            }
+        }
+
+        function buildLeavesAndSprays() {
+            for (let k = 0; k < 20; k++) {
+                const az = Math.PI*2 * k * 0.618;
+                const reach = 0.7 + rand()*1.05;
+                const x = reach * Math.sin(az), z = reach * Math.cos(az) * 0.8;
+                const end = [x, domeHeight(x, z) - rand()*0.55 - KNOT[1], z];
+                const p = [[0,0,0], [end[0]*0.2, end[1]*0.35, end[2]*0.2], [end[0]*0.6, end[1]*0.75, end[2]*0.6], end];
+                const out = norm([x, 0, z]);
+                const side = norm(cross([0,1,0], out));
+                for (let i = 0; i <= 26; i++) {
+                    const t = i / 26, c = bezier(p, t);
+                    const w = 0.21 * Math.pow(Math.sin(Math.PI * Math.pow(t, 1.5)), 0.8);
+                    for (let v = -1; v <= 1; v += 0.35) {
+                        const col = mix(LEAF_DARK, LEAF_LIGHT, 0.20 + 0.60*t - 0.30*Math.exp(-Math.pow(v/0.16, 2)));
+                        addPt([KNOT[0]+c[0]+side[0]*w*v, KNOT[1]+c[1], KNOT[2]+c[2]+side[2]*w*v+out[2]*0.1*v*v], out, col, 3);
+                    }
+                }
+            }
+            for (let k = 0; k < 32; k++) {
+                const az = Math.PI*2 * k * 0.618;
+                const reach = 1.85 * Math.sqrt((k+0.5)/32);
+                const x = reach * Math.sin(az) * (Math.cos(az) > 0 ? 0.82 : 1.0);
+                const z = reach * Math.cos(az) * (Math.cos(az) > 0 ? 0.55 : 0.85);
+                const lift = z < -0.3 ? 0.75 + 0.35*rand() : 0.42 + 0.3*rand();
+                const end = [x, domeHeight(x, z) + lift - KNOT[1], z];
+                const tip = buildStem(end, TWIG_COLOR, 2, 0.014);
+                const col = BLOSSOM_COLORS[Math.floor(rand() * BLOSSOM_COLORS.length)];
+                for (let j = 0; j < 7; j++) {
+                    const bx = tip[0] + (rand()-0.5)*0.45;
+                    const by = tip[1] + rand()*0.35;
+                    const bz = tip[2] + (rand()-0.5)*0.45;
+                    for (let d = 0; d < 6; d++) {
+                        const n = norm([rand()-0.5, rand()-0.5, rand()-0.5]);
+                        addPt([bx+n[0]*0.04, by+n[1]*0.04, bz+n[2]*0.04], n, col, 4);
+                    }
+                }
+            }
+        }
+
+        // Будуємо геометрію 1 раз
+        buildPaper();
+        buildRibbon();
+        for (const [tx, tz] of TULIPS) buildTulip(tx, tz);
+        buildLeavesAndSprays();
+
+        // Поворот камери (TURN_ANGLE і CAMERA_TILT)
+        const yaw = TURN_ANGLE * Math.PI / 180, tilt = CAMERA_TILT * Math.PI / 180;
+        const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(tilt), sx = Math.sin(tilt);
+        function rotate(x, y, z) {
+            const x1 = cy*x + sy*z;
+            const z1 = -sy*x + cy*z;
+            const y2 = cx*y - sx*z1;
+            const z2 = sx*y + cx*z1;
+            return [x1, y2, z2];
+        }
+
+        // Світло і рендер у ASCII-сітку
+        function renderFrame() {
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(0, 0, width, height);
+
+            // М'який теплий фон (сонячні промені як у скрипті)
+            const grad = ctx.createRadialGradient(width*0.1, height*0.1, 10, width*0.45, height*0.5, width*1.1);
+            grad.addColorStop(0, 'rgba(255, 176, 104, 0.22)');
+            grad.addColorStop(0.5, 'rgba(255, 140, 120, 0.06)');
+            grad.addColorStop(1, 'rgba(5, 5, 5, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            const charSize = Math.max(5.5, Math.min(8.5, width / 65));
+            const cellW = charSize * 0.62;
+            const cellH = charSize * 0.95;
+            const cols = Math.ceil(width / cellW);
+            const rows = Math.ceil(height / cellH);
+            const total = cols * rows;
+
+            const zBuf = new Float32Array(total).fill(999);
+            const rBuf = new Float32Array(total);
+            const gBuf = new Float32Array(total);
+            const bBuf = new Float32Array(total);
+            const mBuf = new Uint8Array(total);
+            const cBuf = new Uint8Array(total);
+
+            const focal = width * CAMERA_DISTANCE / VIEW_WIDTH;
+            const hcx = width / 2, hcy = height / 2;
+
+            for (let i = 0; i < pts.length; i++) {
+                const p = pts[i];
+                const [px, py, pz] = rotate(p.x, p.y, p.z);
+                const depth = CAMERA_DISTANCE - pz;
+                if (depth <= 1) continue;
+                const sc = focal / depth;
+                const sxp = hcx + sc * px;
+                const syp = hcy - sc * (py - CENTER_HEIGHT);
+                const col = Math.floor(sxp / cellW);
+                const row = Math.floor(syp / cellH);
+                if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+                const idx = row * cols + col;
+                if (depth > zBuf[idx] + 0.05) continue;
+
+                const [nx, ny, nz] = rotate(p.nx, p.ny, p.nz);
+                const diffuse = Math.max((dot([nx, ny, nz], KEY_LIGHT) + 0.30) / 1.30, 0);
+                const ambient = [0, 0.50, 0.42, 0.36, 0.66, 0.42, 0.50, 0.60][p.m];
+                const through = Math.max(-dot([nx, ny, nz], KEY_LIGHT), 0) * (p.m === 1 || p.m === 3 ? 1 : 0);
+                const light = ambient + (1.12 - ambient) * diffuse + TRANSLUCENCY * through;
+
+                if (depth < zBuf[idx]) {
+                    zBuf[idx] = depth;
+                    mBuf[idx] = p.m;
+                    rBuf[idx] = 0; gBuf[idx] = 0; bBuf[idx] = 0; cBuf[idx] = 0;
+                }
+                rBuf[idx] += (p.r * light * SUN_COLOR[0] / 255);
+                gBuf[idx] += (p.g * light * SUN_COLOR[1] / 255);
+                bBuf[idx] += (p.b * light * SUN_COLOR[2] / 255);
+                cBuf[idx]++;
+            }
+
+            ctx.font = `bold ${charSize}px Consolas, "Courier New", monospace`;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+
+            let letters = 0;
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const idx = row * cols + col;
+                    const cnt = cBuf[idx];
+                    if (cnt === 0) continue;
+
+                    let r = (rBuf[idx] / cnt) * BRIGHTNESS;
+                    let g = (gBuf[idx] / cnt) * BRIGHTNESS;
+                    let b = (bBuf[idx] / cnt) * BRIGHTNESS;
+
+                    // Легкий контур по глибині
+                    if (col > 0 && row > 0 && col < cols - 1 && row < rows - 1) {
+                        const nearMin = Math.min(zBuf[idx-1], zBuf[idx+1], zBuf[idx-cols], zBuf[idx+cols]);
+                        if (zBuf[idx] - nearMin > 0.25) {
+                            const f = 1 - OUTLINE * 0.65;
+                            r *= f; g *= f; b *= f;
+                        }
+                    }
+
+                    const mx = Math.max(r, g, b, 255);
+                    r = Math.min(255, r * 255 / mx);
+                    g = Math.min(255, g * 255 / mx);
+                    b = Math.min(255, b * 255 / mx);
+
+                    const lum = r * 0.30 + g * 0.59 + b * 0.11;
+                    if (lum < 6) continue;
+
+                    const lvl = (lum > 52 ? 1 : 0) + (lum > 118 ? 1 : 0);
+                    const tok = TOKENS[mBuf[idx]][lvl];
+                    const ch = tok[(col + 5 * row) % tok.length];
+
+                    ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
+                    ctx.fillText(ch, col * cellW, row * cellH);
+                    letters++;
+                }
+            }
+
+            statsEl.innerHTML = `tulips 12 &nbsp; bloom 78%`;
+            lettersEl.textContent = `letters ${letters.toLocaleString()}`;
+        }
+
+        renderFrame();
+        window.addEventListener('resize', () => { resize(); renderFrame(); });
+        canvas.addEventListener('pointerdown', () => {
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        });
     </script>
 </body>
 </html>
