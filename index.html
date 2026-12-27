@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ASCII Букет 🌷</title>
+    <title>3D ASCII Букет 🌷</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            background-color: #030105;
+            background-color: #020103;
             overflow: hidden;
             height: 100vh;
             width: 100vw;
@@ -16,23 +16,20 @@
             font-family: 'Courier New', monospace;
         }
         canvas { display: block; width: 100%; height: 100%; }
-        .hint {
+        .stats {
             position: absolute;
-            bottom: 22px;
-            width: 100%;
-            text-align: center;
-            color: rgba(255, 175, 210, 0.7);
-            font-size: 12px;
-            text-shadow: 0 0 8px #ff1493;
+            bottom: 16px;
+            left: 16px;
+            color: rgba(255, 220, 235, 0.55);
+            font-size: 10px;
+            line-height: 1.4;
             pointer-events: none;
-            animation: pulse 2s infinite;
         }
-        @keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
     </style>
 </head>
 <body>
     <canvas id="canvas"></canvas>
-    <div class="hint">🌷 Тапни, щоб зібрати знову 💖</div>
+    <div class="stats" id="stats">tulips 12  bloom 0%<br>letters 0</div>
 
     <script>
         const tg = window.Telegram.WebApp;
@@ -41,11 +38,11 @@
 
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
+        const statsEl = document.getElementById('stats');
 
-        // Прихований холст для детальної промальовки
         const off = document.createElement('canvas');
         const octx = off.getContext('2d');
-        const OW = 360, OH = 440;
+        const OW = 340, OH = 430;
         off.width = OW;
         off.height = OH;
 
@@ -61,49 +58,46 @@
         window.addEventListener('resize', resize);
         resize();
 
-        // Символи для щільного ASCII-рендеру
-        const chars = " .:-=+*#%@";
+        const chars = " .,:;-=+*#%@";
 
-        // 12 тюльпанів (від заднього ряду до переднього)
-        const tulipList = [
-            { tx: -42, ty: -148, tilt: -0.25, s: 0.92, d: 0.00 },
-            { tx: 10,  ty: -158, tilt: 0.08,  s: 0.96, d: 0.06 },
-            { tx: 68,  ty: -136, tilt: 0.36,  s: 0.98, d: 0.12 },
-            { tx: -88, ty: -112, tilt: -0.45, s: 0.94, d: 0.18 },
-            { tx: -22, ty: -118, tilt: -0.10, s: 1.02, d: 0.24 },
-            { tx: 36,  ty: -110, tilt: 0.20,  s: 1.04, d: 0.30 },
-            { tx: 88,  ty: -92,  tilt: 0.42,  s: 1.00, d: 0.36 },
-            { tx: -68, ty: -82,  tilt: -0.32, s: 1.02, d: 0.42 },
-            { tx: -4,  ty: -78,  tilt: -0.04, s: 1.08, d: 0.48 },
-            { tx: 54,  ty: -74,  tilt: 0.26,  s: 1.08, d: 0.54 },
-            { tx: -44, ty: -48,  tilt: -0.18, s: 1.12, d: 0.60 },
-            { tx: 18,  ty: -44,  tilt: 0.14,  s: 1.10, d: 0.66 }
+        // 12 об'ємних тюльпанів (як на референсі)
+        const tulips = [
+            { tx: -46, ty: -146, tilt: -0.26, s: 0.94, d: 0.00 },
+            { tx: 10,  ty: -158, tilt: 0.06,  s: 0.96, d: 0.05 },
+            { tx: 70,  ty: -134, tilt: 0.36,  s: 0.98, d: 0.10 },
+            { tx: -90, ty: -112, tilt: -0.44, s: 0.96, d: 0.15 },
+            { tx: -22, ty: -118, tilt: -0.10, s: 1.04, d: 0.20 },
+            { tx: 38,  ty: -110, tilt: 0.22,  s: 1.06, d: 0.25 },
+            { tx: 90,  ty: -90,  tilt: 0.42,  s: 1.02, d: 0.30 },
+            { tx: -68, ty: -82,  tilt: -0.32, s: 1.04, d: 0.35 },
+            { tx: -4,  ty: -78,  tilt: -0.04, s: 1.10, d: 0.40 },
+            { tx: 56,  ty: -74,  tilt: 0.26,  s: 1.10, d: 0.45 },
+            { tx: -44, ty: -48,  tilt: -0.18, s: 1.14, d: 0.50 },
+            { tx: 18,  ty: -44,  tilt: 0.14,  s: 1.12, d: 0.55 }
         ];
 
-        // Гіпсофіла (дрібні світлі квіточки між тюльпанами)
-        const gypsophila = Array.from({ length: 48 }, () => ({
-            x: (Math.random() - 0.5) * 140,
-            y: -145 + Math.random() * 95,
-            r: 1.8 + Math.random() * 2.2
+        const gypsophila = Array.from({ length: 65 }, () => ({
+            x: (Math.random() - 0.5) * 145,
+            y: -148 + Math.random() * 98,
+            r: 1.5 + Math.random() * 2.2
         }));
 
-        function drawDetailedTulip(x, y, tilt, s, showStem) {
+        function draw3DTulip(x, y, tilt, s, showStem, bloom) {
             octx.save();
             if (showStem) {
-                const sg = octx.createLinearGradient(x, y, 0, 88);
-                sg.addColorStop(0, '#4f8c45');
-                sg.addColorStop(0.5, '#2b5926');
-                sg.addColorStop(1, '#122b11');
+                const sg = octx.createLinearGradient(x, y, 0, 92);
+                sg.addColorStop(0, '#5ea152');
+                sg.addColorStop(0.5, '#2b5e25');
+                sg.addColorStop(1, '#0d1f0b');
                 octx.strokeStyle = sg;
-                octx.lineWidth = 6;
+                octx.lineWidth = 6.5;
                 octx.lineCap = 'round';
                 octx.beginPath();
-                octx.moveTo(x, y + 12);
-                octx.quadraticCurveTo(x * 0.55, y + 75, 0, 88);
+                octx.moveTo(x, y + 10);
+                octx.quadraticCurveTo(x * 0.55, y + 76, 0, 92);
                 octx.stroke();
 
-                // Світлий блік на стеблі
-                octx.strokeStyle = 'rgba(130, 200, 110, 0.35)';
+                octx.strokeStyle = 'rgba(155, 225, 135, 0.4)';
                 octx.lineWidth = 1.5;
                 octx.stroke();
             }
@@ -112,195 +106,221 @@
             octx.rotate(tilt);
             octx.scale(s, s);
 
-            // Тінь знизу бутона
-            octx.shadowColor = 'rgba(0,0,0,0.8)';
-            octx.shadowBlur = 10;
+            // Глибока тінь під кожним бутоном для 3D-ефекту
+            octx.shadowColor = 'rgba(0,0,0,0.95)';
+            octx.shadowBlur = 14;
 
-            // Ліва пелюстка
-            let g1 = octx.createLinearGradient(-22, -30, 0, 22);
-            g1.addColorStop(0, '#ffe8f0');
-            g1.addColorStop(0.35, '#f294b0');
-            g1.addColorStop(0.75, '#c44d6f');
-            g1.addColorStop(1, '#63172e');
+            const spread = bloom * 0.38;
+
+            // Внутрішня темна чашечка при розкритті
+            if (bloom > 0.08) {
+                octx.save();
+                octx.globalAlpha = bloom;
+                const cg = octx.createRadialGradient(0, -14, 1, 0, -14, 15);
+                cg.addColorStop(0, '#ffecb3');
+                cg.addColorStop(0.45, '#b84266');
+                cg.addColorStop(1, '#26040e');
+                octx.fillStyle = cg;
+                octx.beginPath();
+                octx.ellipse(0, -10, 10 * bloom + 4, 15, 0, 0, Math.PI * 2);
+                octx.fill();
+                octx.restore();
+            }
+
+            // Ліва пелюстка (жорсткий темний контур + світлий край)
+            octx.save();
+            octx.translate(-2, 20);
+            octx.rotate(-spread);
+            let g1 = octx.createLinearGradient(-26, -50, 2, 2);
+            g1.addColorStop(0, '#fff2f7');
+            g1.addColorStop(0.28, '#f08aa8');
+            g1.addColorStop(0.7, '#ba3a5e');
+            g1.addColorStop(1, '#3b0918');
             octx.fillStyle = g1;
-            octx.strokeStyle = '#2e0814';
-            octx.lineWidth = 2.2;
+            octx.strokeStyle = '#170208';
+            octx.lineWidth = 2.6;
             octx.beginPath();
-            octx.moveTo(-2, 22);
-            octx.bezierCurveTo(-28, 16, -32, -20, -10, -34);
-            octx.quadraticCurveTo(-2, -12, -2, 22);
+            octx.moveTo(0, 2);
+            octx.bezierCurveTo(-28, -4, -34, -40, -10, -54);
+            octx.quadraticCurveTo(0, -32, 0, 2);
             octx.fill();
             octx.stroke();
+            octx.restore();
 
             // Права пелюстка
-            let g2 = octx.createLinearGradient(22, -30, 0, 22);
-            g2.addColorStop(0, '#ffe8f0');
-            g2.addColorStop(0.35, '#f089a7');
-            g2.addColorStop(0.75, '#bd4467');
-            g2.addColorStop(1, '#5e142b');
+            octx.save();
+            octx.translate(2, 20);
+            octx.rotate(spread);
+            let g2 = octx.createLinearGradient(26, -50, -2, 2);
+            g2.addColorStop(0, '#fff2f7');
+            g2.addColorStop(0.28, '#eb809f');
+            g2.addColorStop(0.7, '#b03356');
+            g2.addColorStop(1, '#330714');
             octx.fillStyle = g2;
+            octx.strokeStyle = '#170208';
+            octx.lineWidth = 2.6;
             octx.beginPath();
-            octx.moveTo(2, 22);
-            octx.bezierCurveTo(28, 16, 32, -20, 10, -34);
-            octx.quadraticCurveTo(2, -12, 2, 22);
+            octx.moveTo(0, 2);
+            octx.bezierCurveTo(28, -4, 34, -40, 10, -54);
+            octx.quadraticCurveTo(0, -32, 0, 2);
             octx.fill();
             octx.stroke();
+            octx.restore();
 
-            // Центральна пелюстка
-            let g3 = octx.createLinearGradient(0, -38, 0, 22);
-            g3.addColorStop(0, '#fff5f8');
-            g3.addColorStop(0.3, '#ffb3c9');
-            g3.addColorStop(0.7, '#d9577d');
-            g3.addColorStop(1, '#751c36');
+            // Передня центральна пелюстка
+            let g3 = octx.createLinearGradient(0, -38, 0, 24);
+            g3.addColorStop(0, '#ffffff');
+            g3.addColorStop(0.24, '#ffb3ca');
+            g3.addColorStop(0.65, '#d1436c');
+            g3.addColorStop(1, '#4d0d20');
             octx.fillStyle = g3;
+            octx.strokeStyle = '#170208';
+            octx.lineWidth = 2.6;
             octx.beginPath();
             octx.moveTo(0, 24);
-            octx.bezierCurveTo(-22, 16, -18, -24, 0, -36);
-            octx.bezierCurveTo(18, -24, 22, 16, 0, 24);
+            octx.bezierCurveTo(-22 - bloom * 4, 14, -18 - bloom * 5, -24 + bloom * 4, 0, -36 + bloom * 7);
+            octx.bezierCurveTo(18 + bloom * 5, -24 + bloom * 4, 22 + bloom * 4, 14, 0, 24);
             octx.fill();
             octx.stroke();
 
             // Блік на верхньому краю
-            octx.strokeStyle = 'rgba(255, 245, 250, 0.85)';
+            octx.strokeStyle = 'rgba(255, 250, 253, 0.92)';
             octx.lineWidth = 1.6;
             octx.beginPath();
-            octx.arc(0, -22, 12, Math.PI * 1.15, Math.PI * 1.85);
+            octx.arc(0, -22 + bloom * 6, 12, Math.PI * 1.15, Math.PI * 1.85);
             octx.stroke();
 
             octx.restore();
         }
 
-        function renderTemplate(progress) {
+        function renderTemplate(assemble, bloom) {
             octx.clearRect(0, 0, OW, OH);
             octx.save();
             octx.translate(OW / 2, OH / 2 + 28);
 
-            // 1. Задній шар крафтової обгортки
-            let gb = octx.createLinearGradient(-135, -135, 135, 120);
-            gb.addColorStop(0, '#c2ad8a');
-            gb.addColorStop(0.5, '#967d57');
-            gb.addColorStop(1, '#4f3e26');
+            // Задній шар крафтової обгортки
+            let gb = octx.createLinearGradient(-136, -138, 136, 120);
+            gb.addColorStop(0, '#cbb793');
+            gb.addColorStop(0.5, '#917750');
+            gb.addColorStop(1, '#362815');
             octx.fillStyle = gb;
-            octx.strokeStyle = '#241a0d';
-            octx.lineWidth = 2;
+            octx.strokeStyle = '#140d05';
+            octx.lineWidth = 2.8;
             octx.beginPath();
-            octx.moveTo(0, 92);
-            octx.lineTo(-132, -118);
-            octx.lineTo(-55, -142);
-            octx.lineTo(55, -142);
-            octx.lineTo(132, -118);
+            octx.moveTo(0, 94);
+            octx.lineTo(-134, -118);
+            octx.lineTo(-56, -144);
+            octx.lineTo(56, -144);
+            octx.lineTo(134, -118);
             octx.closePath();
             octx.fill();
             octx.stroke();
 
-            // 2. Гіпсофіла (задній план)
+            // Гіпсофіла
             for (const g of gypsophila) {
-                octx.fillStyle = `rgba(255, 242, 225, ${Math.min(1, progress * 1.5)})`;
+                octx.fillStyle = `rgba(255, 244, 225, ${Math.min(1, assemble * 1.5)})`;
                 octx.beginPath();
                 octx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
                 octx.fill();
             }
 
-            // 3. 12 детальних тюльпанів (злітаються по черзі)
-            for (let i = 0; i < tulipList.length; i++) {
-                const t = tulipList[i];
-                let p = Math.max(0, Math.min(1, (progress - t.d * 0.7) / 0.3));
+            // 12 детальних тюльпанів
+            for (let i = 0; i < tulips.length; i++) {
+                const t = tulips[i];
+                let p = Math.max(0, Math.min(1, (assemble - t.d * 0.7) / 0.3));
                 if (p <= 0) continue;
                 const e = 1 - Math.pow(1 - p, 3);
-                const x = t.tx * e + (i % 2 === 0 ? -1 : 1) * 140 * (1 - e);
-                const y = t.ty * e - 160 * (1 - e);
-                drawDetailedTulip(x, y, t.tilt * e, t.s, e > 0.35);
+                const x = t.tx * e + (i % 2 === 0 ? -1 : 1) * 145 * (1 - e);
+                const y = t.ty * e - 165 * (1 - e);
+                draw3DTulip(x, y, t.tilt * e, t.s, e > 0.35, bloom);
             }
 
-            // 4. Передня крафтова обгортка (ліва і права складки з тінями)
-            let gl = octx.createLinearGradient(-125, -45, 20, 120);
-            gl.addColorStop(0, '#e3d0ad');
-            gl.addColorStop(0.55, '#ad9165');
-            gl.addColorStop(1, '#524026');
+            // Передні складки обгортки з глибокими чорними заломами
+            let gl = octx.createLinearGradient(-126, -46, 20, 120);
+            gl.addColorStop(0, '#e8d6b5');
+            gl.addColorStop(0.55, '#a88a5e');
+            gl.addColorStop(1, '#3b2b16');
             octx.fillStyle = gl;
-            octx.strokeStyle = '#241a0d';
-            octx.lineWidth = 2.5;
+            octx.strokeStyle = '#140d05';
+            octx.lineWidth = 3;
             octx.beginPath();
-            octx.moveTo(0, 96);
-            octx.lineTo(-124, -46);
+            octx.moveTo(0, 98);
+            octx.lineTo(-126, -46);
             octx.lineTo(-68, -22);
-            octx.lineTo(22, 86);
+            octx.lineTo(22, 88);
             octx.closePath();
             octx.fill();
             octx.stroke();
 
-            let gr = octx.createLinearGradient(125, -45, -20, 120);
-            gr.addColorStop(0, '#dbc49c');
-            gr.addColorStop(0.55, '#9e8258');
-            gr.addColorStop(1, '#47361f');
+            let gr = octx.createLinearGradient(126, -46, -20, 120);
+            gr.addColorStop(0, '#dfc9a2');
+            gr.addColorStop(0.55, '#997c52');
+            gr.addColorStop(1, '#332512');
             octx.fillStyle = gr;
             octx.beginPath();
-            octx.moveTo(0, 96);
-            octx.lineTo(124, -46);
+            octx.moveTo(0, 98);
+            octx.lineTo(126, -46);
             octx.lineTo(68, -22);
-            octx.lineTo(-22, 86);
+            octx.lineTo(-22, 88);
             octx.closePath();
             octx.fill();
             octx.stroke();
 
-            // 5. Нижня "спідничка" обгортки
-            let gd = octx.createLinearGradient(-46, 90, 46, 175);
-            gd.addColorStop(0, '#785f3c');
-            gd.addColorStop(0.5, '#e8d5b2');
-            gd.addColorStop(1, '#4f3d24');
+            // Нижня "спідничка"
+            let gd = octx.createLinearGradient(-48, 92, 48, 176);
+            gd.addColorStop(0, '#634c2d');
+            gd.addColorStop(0.5, '#ebd9b7');
+            gd.addColorStop(1, '#3b2b16');
             octx.fillStyle = gd;
             octx.beginPath();
-            octx.moveTo(-16, 88);
-            octx.lineTo(-46, 168);
-            octx.quadraticCurveTo(0, 186, 46, 168);
-            octx.lineTo(16, 88);
+            octx.moveTo(-16, 90);
+            octx.lineTo(-48, 170);
+            octx.quadraticCurveTo(0, 188, 48, 170);
+            octx.lineTo(16, 90);
             octx.closePath();
             octx.fill();
             octx.stroke();
 
-            // 6. Об'ємний рожевий бантик з тінями
-            let grb = octx.createLinearGradient(-50, 60, 50, 160);
-            grb.addColorStop(0, '#ffd6e2');
+            // Об'ємний бантик
+            let grb = octx.createLinearGradient(-52, 60, 52, 165);
+            grb.addColorStop(0, '#ffdae5');
             grb.addColorStop(0.5, '#e899b0');
-            grb.addColorStop(1, '#9e4c64');
+            grb.addColorStop(1, '#8c3b53');
             octx.fillStyle = grb;
-            octx.strokeStyle = '#471b28';
-            octx.lineWidth = 1.8;
+            octx.strokeStyle = '#330f1a';
+            octx.lineWidth = 2.2;
 
-            // Петлі
             octx.beginPath();
-            octx.moveTo(0, 92);
-            octx.bezierCurveTo(-56, 56, -58, 112, 0, 98);
+            octx.moveTo(0, 94);
+            octx.bezierCurveTo(-56, 56, -58, 114, 0, 100);
             octx.fill();
             octx.stroke();
 
             octx.beginPath();
-            octx.moveTo(0, 92);
-            octx.bezierCurveTo(56, 56, 58, 112, 0, 98);
-            octx.fill();
-            octx.stroke();
-
-            // Стрічки вниз
-            octx.beginPath();
-            octx.moveTo(-4, 96);
-            octx.quadraticCurveTo(-24, 138, -36, 172);
-            octx.lineTo(-18, 166);
-            octx.quadraticCurveTo(-10, 132, 0, 98);
+            octx.moveTo(0, 94);
+            octx.bezierCurveTo(56, 56, 58, 114, 0, 100);
             octx.fill();
             octx.stroke();
 
             octx.beginPath();
-            octx.moveTo(4, 96);
-            octx.quadraticCurveTo(24, 138, 36, 172);
-            octx.lineTo(18, 166);
-            octx.quadraticCurveTo(10, 132, 0, 98);
+            octx.moveTo(-4, 98);
+            octx.quadraticCurveTo(-24, 140, -36, 175);
+            octx.lineTo(-18, 169);
+            octx.quadraticCurveTo(-10, 134, 0, 100);
             octx.fill();
             octx.stroke();
 
-            // Вузол
-            octx.fillStyle = '#f5a9c0';
             octx.beginPath();
-            octx.arc(0, 94, 8, 0, Math.PI * 2);
+            octx.moveTo(4, 98);
+            octx.quadraticCurveTo(24, 140, 36, 175);
+            octx.lineTo(18, 169);
+            octx.quadraticCurveTo(10, 134, 0, 100);
+            octx.fill();
+            octx.stroke();
+
+            octx.fillStyle = '#f7aec4';
+            octx.beginPath();
+            octx.arc(0, 96, 8.5, 0, Math.PI * 2);
             octx.fill();
             octx.stroke();
 
@@ -309,9 +329,7 @@
 
         let time = 0;
         let assemble = 0;
-        let spinAngle = 0;
-
-        // Рожеві іскри/символи на фоні
+        let bloom = 0;
         const sparkles = Array.from({ length: 42 }, () => ({
             x: (Math.random() - 0.5) * 340,
             y: (Math.random() - 0.5) * 420,
@@ -320,7 +338,7 @@
         }));
 
         function draw() {
-            ctx.fillStyle = '#030105';
+            ctx.fillStyle = '#020103';
             ctx.fillRect(0, 0, width, height);
 
             const cx = width / 2;
@@ -328,41 +346,39 @@
             const scale = Math.min(width / OW, height / OH) * 0.94;
 
             if (assemble < 1) {
-                assemble = Math.min(1, assemble + 0.008);
-            } else {
-                spinAngle += 0.02;
+                assemble = Math.min(1, assemble + 0.0085);
+            } else if (bloom < 1) {
+                bloom = Math.min(1, bloom + 0.012);
             }
 
             // Слабке рожеве серцебиття фону
             const beat = Math.pow(Math.sin(time * 2.2), 2);
-            const bgAlpha = assemble >= 1 ? (0.06 + beat * 0.14) : 0.04;
-            const bgGrad = ctx.createRadialGradient(cx, cy - 20 * scale, 10, cx, cy - 20 * scale, 240 * scale);
+            const bgAlpha = assemble >= 1 ? (0.05 + beat * 0.13) : 0.03;
+            const bgGrad = ctx.createRadialGradient(cx, cy - 20 * scale, 10, cx, cy - 20 * scale, 250 * scale);
             bgGrad.addColorStop(0, `rgba(255, 70, 150, ${bgAlpha})`);
-            bgGrad.addColorStop(1, 'rgba(3, 1, 5, 0)');
+            bgGrad.addColorStop(1, 'rgba(2, 1, 3, 0)');
             ctx.fillStyle = bgGrad;
             ctx.fillRect(0, 0, width, height);
 
-            renderTemplate(assemble);
+            renderTemplate(assemble, bloom);
             const imgData = octx.getImageData(0, 0, OW, OH).data;
 
             ctx.save();
             ctx.translate(cx, cy);
+            ctx.scale(scale, scale);
 
-            // Рівне крутіння на місці по вертикальній осі (без гойдання)
-            const spinScaleX = assemble >= 1 ? Math.cos(spinAngle) : 1;
-            ctx.scale(spinScaleX * scale, scale);
-
-            // Щільна сітка ASCII-частинок (step = 3 для високої деталізації!)
-            const step = 3;
-            ctx.font = 'bold 4.2px "Courier New", monospace';
+            // Максимально щільна ASCII-сітка (step = 2.5)
+            const step = 2.5;
+            ctx.font = 'bold 3.6px "Courier New", monospace';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
+            let count = 0;
             for (let y = 0; y < OH; y += step) {
                 for (let x = 0; x < OW; x += step) {
-                    const idx = (y * OW + x) * 4;
+                    const idx = (Math.floor(y) * OW + Math.floor(x)) * 4;
                     const a = imgData[idx + 3];
-                    if (a > 50) {
+                    if (a > 40) {
                         const r = imgData[idx];
                         const g = imgData[idx + 1];
                         const b = imgData[idx + 2];
@@ -370,12 +386,14 @@
                         const ch = chars[Math.floor(bright * (chars.length - 1))];
                         ctx.fillStyle = `rgb(${r},${g},${b})`;
                         ctx.fillText(ch, x - OW / 2, y - OH / 2);
+                        count++;
                     }
                 }
             }
             ctx.restore();
 
-            // Рожеві іскри навколо
+            statsEl.innerHTML = `tulips 12  bloom ${Math.round(bloom * 100)}%<br>letters ${count.toLocaleString()}`;
+
             ctx.font = 'bold 8px "Courier New", monospace';
             for (const sp of sparkles) {
                 sp.y += sp.vy;
@@ -391,7 +409,7 @@
 
         canvas.addEventListener('pointerdown', () => {
             assemble = 0;
-            spinAngle = 0;
+            bloom = 0;
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
         });
 
